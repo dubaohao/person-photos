@@ -1,0 +1,62 @@
+"app.name" = "Personal Album";
+"sidebar.albums" = "Albums";
+"filter.all" = "All Photos";
+"filter.favorites" = "Favorites";
+"search.prompt" = "Search Photos";
+"photos.count" = "%ld photos";
+
+"action.quickLook" = "Quick Look";
+"action.quickLookSelected" = "Quick Look at selected photo";
+"action.delete" = "Delete";
+"action.deleteSelected" = "Delete selected photos";
+"action.import" = "Import Photos";
+"action.importHelp" = "Import photos from your Mac";
+"action.cancel" = "Cancel";
+"action.ok" = "OK";
+"action.close" = "Close";
+"action.favorite" = "Favorite";
+"action.unfavorite" = "Unfavorite";
+
+"delete.title" = "Delete Selected Photos?";
+"delete.message" = "This will delete %ld photos from Personal Album. This action cannot be undone.";
+"error.title" = "Action Not Completed";
+"error.retry" = "Please try again later.";
+"error.openPicker" = "The photo picker could not be opened: %@";
+
+"empty.search.title" = "No Photos Found";
+"empty.search.description" = "Try searching with a different file name.";
+"empty.favorites.title" = "No Favorites Yet";
+"empty.favorites.description" = "Choose Favorite from a photo's menu and it will appear here.";
+"empty.library.title" = "Start with Your First Photo";
+"empty.library.description" = "Click Import Photos in the toolbar and choose one or more images.";
+
+"accessibility.favorite" = ", Favorite";
+"accessibility.preview" = "Double-click to Quick Look";
+"preview.unavailable.title" = "Photo Cannot Be Displayed";
+"preview.unavailable.description" = "The photo file may have been moved or deleted.";
+"detail.importedAt" = "Imported %@";
+
+"settings.title" = "Settings";
+"settings.general" = "General";
+"settings.library" = "Photo Library";
+"settings.language" = "Language";
+"settings.theme" = "Appearance";
+"settings.defaultView" = "Show at startup";
+"settings.thumbnailSize" = "Thumbnail size";
+"settings.showDates" = "Show photo import dates";
+"settings.libraryLocation" = "Library location";
+"settings.photoCount" = "Photo count";
+"settings.showInFinder" = "Show in Finder";
+
+"language.system" = "System";
+"language.zhHans" = "简体中文";
+"language.english" = "English";
+"theme.system" = "System";
+"theme.light" = "Light";
+"theme.dark" = "Dark";
+
+"error.import" = "Cannot import “%@”: %@";
+"error.delete" = "Cannot delete “%@”: %@";
+"error.createLibrary" = "Cannot create the photo library: %@";
+"error.loadLibrary" = "Cannot read the photo library: %@";
+"error.saveLibrary" = "Cannot save the photo library: %@";
