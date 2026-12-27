@@ -15,18 +15,28 @@ struct ContentView: View {
     @State private var isShowingImportOptions = false
     @State private var isShowingPhotosPicker = false
 #endif
-    @State private var isConfirmingDeletion = false
     @State private var isSelectionMode = false
+    @State private var isShowingErrorAlert = false
+    @State private var isShowingStatusAlert = false
+    @State private var isConfirmingDeletion = false
 #if os(iOS)
     @State private var iosTab: IOSTab = .library
 #endif
     @State private var isCreatingAlbum = false
     @State private var newAlbumName = ""
+    @State private var targetFolderForNewAlbum: AlbumFolder.ID?
     @State private var albumToRename: Album?
     @State private var isRenamingAlbum = false
     @State private var renameAlbumName = ""
     @State private var albumToDelete: Album?
-    @State private var isReorderingSidebar = false
+    @State private var isCreatingFolder = false
+    @State private var newFolderName = ""
+    @State private var folderToRename: AlbumFolder?
+    @State private var isRenamingFolder = false
+    @State private var renameFolderName = ""
+    @State private var folderToDelete: AlbumFolder?
+    @State private var isConfirmingFolderDeletion = false
+    @State private var collapsedFolderIDs: Set<AlbumFolder.ID> = []
 #if os(macOS)
     @State private var isDropTargeted = false
     @State private var isShowingPhotosLibraryPicker = false
@@ -34,6 +44,11 @@ struct ContentView: View {
 
     private var selectedFilter: PhotoFilter? {
         if case .filter(let filter) = selectedSection { return filter }
+        return nil
+    }
+
+    private var selectedFolderID: AlbumFolder.ID? {
+        if case .folder(let id) = selectedSection { return id }
         return nil
     }
 
@@ -67,6 +82,9 @@ struct ContentView: View {
             candidates = library.photos.filter(\.isVideo)
         case .uncategorized:
             let ids = library.uncategorizedPhotoIDs
+            candidates = library.photos.filter { ids.contains($0.id) }
+        case .folder(let id):
+            let ids = folderPhotoIDs(id)
             candidates = library.photos.filter { ids.contains($0.id) }
         case .album(let id):
             let ids = library.albums.first(where: { $0.id == id })?.photoIDs ?? []
@@ -121,6 +139,8 @@ struct ContentView: View {
             return settings.text(filter.localizationKey)
         case .uncategorized:
             return settings.text("album.uncategorized")
+        case .folder(let id):
+            return library.folders.first(where: { $0.id == id })?.name ?? settings.text("folder.title")
         case .album(let id):
             return library.albums.first(where: { $0.id == id })?.name ?? settings.text("sidebar.myAlbums")
         case .lanTransfer:
@@ -132,9 +152,16 @@ struct ContentView: View {
 
     private var emptyStateKind: PhotoGridEmptyState {
         if selectedSection == .uncategorized { return .uncategorized }
+        if selectedFolderID != nil { return .folder }
         if selectedAlbumID != nil { return .album }
         if selectedFilter == .videos { return .videos }
         return .library
+    }
+
+    private func folderPhotoIDs(_ folderID: AlbumFolder.ID) -> Set<PhotoItem.ID> {
+        let albumIDs = library.folders.first(where: { $0.id == folderID })?.albumIDs ?? []
+        return library.albums.filter { albumIDs.contains($0.id) }
+            .reduce(into: Set<PhotoItem.ID>()) { $0.formUnion($1.photoIDs) }
     }
 
     private func sidebarCount(for selection: SidebarSelection) -> Int {
@@ -143,18 +170,95 @@ struct ContentView: View {
         case .filter(.photos): library.photos.filter { !$0.isVideo }.count
         case .filter(.videos): library.photos.filter(\.isVideo).count
         case .uncategorized: library.uncategorizedPhotoIDs.count
+        case .folder(let id): folderPhotoIDs(id).count
         case .album(let id): library.albums.first(where: { $0.id == id })?.photoIDs.count ?? 0
         case .lanTransfer: 0
         }
     }
 
-    private var isShowingError: Binding<Bool> {
+    private func moveSidebarFilter(dragged payload: String, over target: PhotoFilter) -> Bool {
+        guard payload.hasPrefix("filter:"),
+              let source = PhotoFilter(rawValue: String(payload.dropFirst("filter:".count))),
+              let from = settings.sidebarOrder.firstIndex(of: source),
+              let to = settings.sidebarOrder.firstIndex(of: target) else { return false }
+        settings.moveSidebarFilter(from: IndexSet(integer: from), to: from < to ? to + 1 : to)
+        return true
+    }
+
+    private func moveAlbum(dragged payload: String, over target: Album) -> Bool {
+        guard payload.hasPrefix("album:"),
+              let sourceID = UUID(uuidString: String(payload.dropFirst("album:".count))),
+              sourceID != target.id else { return false }
+        let sourceFolder = library.folder(containing: sourceID)?.id
+        let targetFolder = library.folder(containing: target.id)?.id
+        if sourceFolder != targetFolder {
+            library.moveAlbum(sourceID, toFolder: targetFolder)
+        } else {
+            library.reorderAlbum(sourceID, relativeTo: target.id)
+        }
+        return true
+    }
+
+    private func handleFolderDrop(_ payload: String, on folder: AlbumFolder) -> Bool {
+        if payload.hasPrefix("album:") {
+            guard let albumID = UUID(uuidString: String(payload.dropFirst("album:".count))),
+                  library.albums.contains(where: { $0.id == albumID }) else { return false }
+            library.moveAlbum(albumID, toFolder: folder.id)
+            return true
+        }
+        guard payload.hasPrefix("folder:"),
+              let sourceID = UUID(uuidString: String(payload.dropFirst("folder:".count))),
+              let from = library.folders.firstIndex(where: { $0.id == sourceID }),
+              let to = library.folders.firstIndex(where: { $0.id == folder.id }) else { return false }
+        library.moveFolder(from: IndexSet(integer: from), to: from < to ? to + 1 : to)
+        return true
+    }
+
+    #if os(macOS)
+    private func sidebarAlbumRow(_ album: Album) -> some View {
+        Label(album.name, systemImage: "folder")
+            .badge(album.photoIDs.count)
+            .contextMenu {
+                Button(settings.text("album.rename")) { startRenameAlbum(album) }
+                Button(settings.text("album.delete"), role: .destructive) {
+                    albumToDelete = album
+                }
+                if library.folder(containing: album.id) != nil {
+                    Button(settings.text("folder.ungrouped")) {
+                        library.moveAlbum(album.id, toFolder: nil)
+                    }
+                } else if !library.folders.isEmpty {
+                    Menu(settings.text("folder.moveTo")) {
+                        ForEach(library.folders) { folder in
+                            Button(folder.name) { library.moveAlbum(album.id, toFolder: folder.id) }
+                        }
+                    }
+                }
+            }
+            .tag(SidebarSelection.album(album.id))
+            .draggable("album:\(album.id.uuidString)")
+            .dropDestination(for: String.self) { items, _ in
+                guard let item = items.first else { return false }
+                return moveAlbum(dragged: item, over: album)
+            }
+    }
+    #endif
+
+    /// 将派生 Binding 中的状态写入延后到视图更新之后，避免 SwiftUI 的发布时机警告。
+    private func updateAfterViewRefresh(_ action: @escaping () -> Void) {
+        DispatchQueue.main.async(execute: action)
+    }
+
+    private func folderExpansionBinding(for folderID: AlbumFolder.ID) -> Binding<Bool> {
         Binding(
-            get: { library.errorMessage != nil || transfer.errorMessage != nil },
-            set: { isPresented in
-                if !isPresented {
-                    library.errorMessage = nil
-                    transfer.errorMessage = nil
+            get: { !collapsedFolderIDs.contains(folderID) },
+            set: { expanded in
+                updateAfterViewRefresh {
+                    if expanded {
+                        collapsedFolderIDs.remove(folderID)
+                    } else {
+                        collapsedFolderIDs.insert(folderID)
+                    }
                 }
             }
         )
@@ -162,33 +266,6 @@ struct ContentView: View {
 
     private var activeError: String? {
         library.errorMessage ?? transfer.errorMessage
-    }
-
-    private var isShowingStatus: Binding<Bool> {
-        Binding(
-            get: { transfer.statusMessage != nil },
-            set: { isPresented in
-                if !isPresented { transfer.statusMessage = nil }
-            }
-        )
-    }
-
-    private var isShowingIncomingTransfer: Binding<Bool> {
-        Binding(
-            get: { transfer.incomingTransfer != nil },
-            set: { isPresented in
-                if !isPresented { transfer.rejectIncoming() }
-            }
-        )
-    }
-
-    private var isConfirmingAlbumDeletion: Binding<Bool> {
-        Binding(
-            get: { albumToDelete != nil },
-            set: { isPresented in
-                if !isPresented { albumToDelete = nil }
-            }
-        )
     }
 
     /// 构建应用主界面并连接导入、预览与删除流程。
@@ -227,7 +304,7 @@ struct ContentView: View {
             allowsMultipleSelection: true,
             onCompletion: importPhotos
         )
-        .sheet(isPresented: isShowingIncomingTransfer) {
+        .sheet(item: $transfer.incomingTransfer, onDismiss: { transfer.rejectIncoming() }) { _ in
             LANIncomingTransferSheet()
                 .environmentObject(transfer)
                 .environmentObject(settings)
@@ -278,14 +355,27 @@ struct ContentView: View {
             }
         }
         .alert(settings.text("delete.title"), isPresented: $isConfirmingDeletion) {
-            Button(settings.text("action.cancel"), role: .cancel) {}
-            Button(settings.text("action.delete"), role: .destructive, action: deleteSelectedPhotos)
+            Button(settings.text("action.cancel"), role: .cancel) {
+                library.cancelPendingDeletion()
+            }
+            Button(settings.text("action.delete"), role: .destructive) {
+                let deletedIDs = library.pendingDeleteIDs
+                library.confirmPendingDeletion()
+                selectedPhotos.subtract(deletedIDs)
+                if selectedPhotos.isEmpty { isSelectionMode = false }
+                if let previewed = previewedPhoto, deletedIDs.contains(previewed.id) {
+                    previewedPhoto = nil
+                }
+            }
         } message: {
-            Text(settings.format("delete.message", selectedPhotos.count))
+            Text(settings.format("delete.message", library.pendingDeleteIDs.count))
         }
         .alert(settings.text("album.create.title"), isPresented: $isCreatingAlbum) {
             TextField(settings.text("album.namePlaceholder"), text: $newAlbumName)
-            Button(settings.text("action.cancel"), role: .cancel) { newAlbumName = "" }
+            Button(settings.text("action.cancel"), role: .cancel) {
+                newAlbumName = ""
+                targetFolderForNewAlbum = nil
+            }
             Button(settings.text("action.create")) { commitCreateAlbum() }
         }
         .alert(settings.text("album.rename.title"), isPresented: $isRenamingAlbum) {
@@ -293,13 +383,42 @@ struct ContentView: View {
             Button(settings.text("action.cancel"), role: .cancel) { albumToRename = nil }
             Button(settings.text("action.save")) { commitRenameAlbum() }
         }
-        .alert(settings.text("album.delete.title"), isPresented: isConfirmingAlbumDeletion) {
-            Button(settings.text("action.cancel"), role: .cancel) {}
-            Button(settings.text("album.delete"), role: .destructive) { commitDeleteAlbum() }
-        } message: {
-            Text(settings.format("album.delete.message", albumToDelete?.name ?? ""))
+        .alert(item: $albumToDelete) { album in
+            Alert(
+                title: Text(settings.text("album.delete.title")),
+                message: Text(settings.format("album.delete.message", album.name)),
+                primaryButton: .destructive(Text(settings.text("album.delete"))) {
+                    deleteAlbum(album)
+                },
+                secondaryButton: .cancel(Text(settings.text("action.cancel")))
+            )
         }
-        .alert(settings.text("error.title"), isPresented: isShowingError) {
+        .alert(settings.text("folder.create.title"), isPresented: $isCreatingFolder) {
+            TextField(settings.text("folder.namePlaceholder"), text: $newFolderName)
+            Button(settings.text("action.cancel"), role: .cancel) { newFolderName = "" }
+            Button(settings.text("action.create")) { commitCreateFolder() }
+        }
+        .alert(settings.text("folder.rename.title"), isPresented: $isRenamingFolder) {
+            TextField(settings.text("folder.namePlaceholder"), text: $renameFolderName)
+            Button(settings.text("action.cancel"), role: .cancel) { folderToRename = nil }
+            Button(settings.text("action.save")) { commitRenameFolder() }
+        }
+        .alert(settings.text("folder.delete.title"), isPresented: $isConfirmingFolderDeletion) {
+            Button(settings.text("action.cancel"), role: .cancel) { folderToDelete = nil }
+            Button(settings.text("folder.deleteOnly")) {
+                if let folder = folderToDelete { deleteFolder(folder, deleteAlbums: false) }
+            }
+            Button(settings.text("folder.deleteWithAlbums"), role: .destructive) {
+                if let folder = folderToDelete { deleteFolder(folder, deleteAlbums: true) }
+            }
+        } message: {
+            Text(settings.format(
+                "folder.delete.message",
+                folderToDelete?.name ?? "",
+                folderToDelete?.albumIDs.count ?? 0
+            ))
+        }
+        .alert(settings.text("error.title"), isPresented: $isShowingErrorAlert) {
             Button(settings.text("action.ok")) {
                 library.errorMessage = nil
                 transfer.errorMessage = nil
@@ -307,13 +426,25 @@ struct ContentView: View {
         } message: {
             Text(activeError ?? settings.text("error.retry"))
         }
-        .alert(settings.text("transfer.title"), isPresented: isShowingStatus) {
+        .alert(settings.text("transfer.title"), isPresented: $isShowingStatusAlert) {
             Button(settings.text("action.ok")) { transfer.statusMessage = nil }
         } message: {
             Text(transfer.statusMessage ?? "")
         }
         .onAppear {
             selectedSection = .filter(settings.defaultView)
+        }
+        .onChange(of: library.errorMessage) { _, message in
+            if message != nil { isShowingErrorAlert = true }
+        }
+        .onChange(of: transfer.errorMessage) { _, message in
+            if message != nil { isShowingErrorAlert = true }
+        }
+        .onChange(of: transfer.statusMessage) { _, message in
+            if message != nil { isShowingStatusAlert = true }
+        }
+        .onChange(of: library.pendingDeleteIDs) { _, ids in
+            if !ids.isEmpty { isConfirmingDeletion = true }
         }
         .onChange(of: selectedSection) { _, newValue in
             selectedPhotos.removeAll()
@@ -338,18 +469,18 @@ struct ContentView: View {
     #if os(macOS)
     private var macOSRoot: some View {
         NavigationSplitView {
-            List(selection: isReorderingSidebar ? nil : $selectedSection) {
+            List(selection: $selectedSection) {
                 Section {
                     ForEach(settings.sidebarOrder) { filter in
                         Label(settings.text(filter.localizationKey), systemImage: filter.systemImage)
                             .badge(sidebarCount(for: .filter(filter)))
                             .tag(SidebarSelection.filter(filter))
+                            .draggable("filter:\(filter.rawValue)")
+                            .dropDestination(for: String.self) { items, _ in
+                                guard let item = items.first else { return false }
+                                return moveSidebarFilter(dragged: item, over: filter)
+                            }
                     }
-                    .onMove(perform: isReorderingSidebar ? { source, destination in
-                        settings.moveSidebarFilter(from: source, to: destination)
-                    } : nil)
-                } header: {
-                    Text(settings.text("sidebar.albums"))
                 }
 
                 Section {
@@ -357,28 +488,62 @@ struct ContentView: View {
                         .badge(library.uncategorizedPhotoIDs.count)
                         .tag(SidebarSelection.uncategorized)
 
-                    ForEach(library.albums) { album in
-                        Label(album.name, systemImage: "folder")
-                            .badge(album.photoIDs.count)
-                            .contextMenu {
-                                Button(settings.text("album.rename")) { startRenameAlbum(album) }
-                                Button(settings.text("album.delete"), role: .destructive) {
-                                    albumToDelete = album
+                    ForEach(library.ungroupedAlbums) { album in
+                        sidebarAlbumRow(album)
+                    }
+
+                    ForEach(library.folders) { folder in
+                        DisclosureGroup(isExpanded: folderExpansionBinding(for: folder.id)) {
+                            ForEach(folder.albumIDs, id: \.self) { albumID in
+                                if let album = library.albums.first(where: { $0.id == albumID }) {
+                                    sidebarAlbumRow(album)
                                 }
                             }
-                            .tag(SidebarSelection.album(album.id))
+                        } label: {
+                            HStack(spacing: 6) {
+                                Image(systemName: "folder.fill")
+                                Text(folder.name)
+                                    .lineLimit(1)
+                                Spacer(minLength: 4)
+                                Text("\(folder.albumIDs.count)")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                                    .monospacedDigit()
+                            }
+                            .contentShape(Rectangle())
+                            .contextMenu {
+                                Button(settings.text("folder.createAlbum")) {
+                                    startCreateAlbum(inFolder: folder.id)
+                                }
+                                Button(settings.text("folder.rename")) { startRenameFolder(folder) }
+                                Button(settings.text("folder.delete"), role: .destructive) {
+                                    folderToDelete = folder
+                                    isConfirmingFolderDeletion = true
+                                }
+                            }
+                            .draggable("folder:\(folder.id.uuidString)")
+                            .dropDestination(for: String.self) { items, _ in
+                                guard let item = items.first else { return false }
+                                return handleFolderDrop(item, on: folder)
+                            }
+                            .tag(SidebarSelection.folder(folder.id))
+                        }
                     }
-                    .onMove(perform: isReorderingSidebar ? { source, destination in
-                        library.moveAlbum(from: source, to: destination)
-                    } : nil)
                 } header: {
                     HStack {
                         Text(settings.text("sidebar.myAlbums"))
                         Spacer()
+                        Button { startCreateFolder() } label: {
+                            Image(systemName: "folder.badge.plus")
+                        }
+                        .buttonStyle(.plain)
+                        .padding(.trailing, 6)
+                        .helpOnMacOS(settings.text("folder.create.title"))
                         Button { startCreateAlbum() } label: {
                             Image(systemName: "plus")
                         }
                         .buttonStyle(.plain)
+                        .padding(.trailing, 8)
                         .helpOnMacOS(settings.text("album.create.title"))
                     }
                 }
@@ -392,13 +557,6 @@ struct ContentView: View {
             }
             .listStyle(.sidebar)
             .navigationSplitViewColumnWidth(min: 180, ideal: 210, max: 260)
-            .toolbar {
-                ToolbarItem(placement: .primaryAction) {
-                    Button(isReorderingSidebar ? settings.text("action.done") : settings.text("action.reorder")) {
-                        withAnimation { isReorderingSidebar.toggle() }
-                    }
-                }
-            }
         } detail: {
             transferDetail
         }
@@ -473,23 +631,8 @@ struct ContentView: View {
                     Label(settings.text("album.uncategorized"), systemImage: "tray")
                         .badge(library.uncategorizedPhotoIDs.count)
                 }
-                ForEach(library.albums) { album in
-                    NavigationLink(value: SidebarSelection.album(album.id)) {
-                        Label(album.name, systemImage: "folder")
-                            .badge(album.photoIDs.count)
-                    }
-                    .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                        Button(role: .destructive) { albumToDelete = album } label: {
-                            Label(settings.text("album.delete"), systemImage: "trash")
-                        }
-                        Button { startRenameAlbum(album) } label: {
-                            Label(settings.text("album.rename"), systemImage: "pencil")
-                        }
-                        .tint(Color.accentColor)
-                    }
-                }
-                .onMove { source, destination in
-                    library.moveAlbum(from: source, to: destination)
+                ForEach(library.ungroupedAlbums) { album in
+                    iosAlbumRow(album)
                 }
             } header: {
                 HStack {
@@ -500,26 +643,91 @@ struct ContentView: View {
                     }
                 }
             }
-        }
-        .listStyle(.insetGrouped)
-        .navigationTitle(settings.text("tab.albums"))
-        .environment(\.editMode, .constant(isReorderingSidebar ? .active : .inactive))
-        .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                Button(isReorderingSidebar ? settings.text("action.done") : settings.text("action.reorder")) {
-                    withAnimation { isReorderingSidebar.toggle() }
+
+            Section {
+                ForEach(library.folders) { folder in
+                    DisclosureGroup(isExpanded: folderExpansionBinding(for: folder.id)) {
+                        ForEach(folder.albumIDs, id: \.self) { albumID in
+                            if let album = library.albums.first(where: { $0.id == albumID }) {
+                                iosAlbumRow(album)
+                            }
+                        }
+                    } label: {
+                        HStack {
+                            NavigationLink(value: SidebarSelection.folder(folder.id)) {
+                                Label(folder.name, systemImage: "folder.fill")
+                            }
+                            .buttonStyle(.plain)
+                            Spacer()
+                            Text("\(folder.albumIDs.count)")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                        .contentShape(Rectangle())
+                        .contextMenu {
+                            Button(settings.text("folder.createAlbum")) {
+                                startCreateAlbum(inFolder: folder.id)
+                            }
+                            Button(settings.text("folder.rename")) { startRenameFolder(folder) }
+                            Button(settings.text("folder.delete"), role: .destructive) {
+                                folderToDelete = folder
+                                isConfirmingFolderDeletion = true
+                            }
+                        }
+                    }
+                }
+            } header: {
+                HStack {
+                    Text(settings.text("folder.title"))
+                    Spacer()
+                    Button { startCreateFolder() } label: {
+                        Image(systemName: "folder.badge.plus")
+                    }
                 }
             }
         }
+        .listStyle(.insetGrouped)
+        .navigationTitle(settings.text("tab.albums"))
         .navigationDestination(for: SidebarSelection.self) { target in
-            photoGridDetail
-                .onAppear { selectedSection = target }
+            if case .folder(let folderID) = target {
+                folderDetail(folderID)
+            } else {
+                photoGridDetail
+                    .onAppear { selectedSection = target }
+            }
+        }
+    }
+
+    private func iosAlbumRow(_ album: Album) -> some View {
+        NavigationLink(value: SidebarSelection.album(album.id)) {
+            Label(album.name, systemImage: "folder")
+                .badge(album.photoIDs.count)
+        }
+        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+            Button(role: .destructive) { albumToDelete = album } label: {
+                Label(settings.text("album.delete"), systemImage: "trash")
+            }
+            Button { startRenameAlbum(album) } label: {
+                Label(settings.text("album.rename"), systemImage: "pencil")
+            }
+            .tint(Color.accentColor)
+            if library.folder(containing: album.id) != nil {
+                Button {
+                    library.moveAlbum(album.id, toFolder: nil)
+                } label: {
+                    Label(settings.text("folder.ungrouped"), systemImage: "folder.badge.minus")
+                }
+            }
+        }
+        .draggable("album:\(album.id.uuidString)")
+        .dropDestination(for: String.self) { items, _ in
+            guard let item = items.first else { return false }
+            return moveAlbum(dragged: item, over: album)
         }
     }
 
     private func syncIOSSelection(for tab: IOSTab) {
         clearSelection()
-        isReorderingSidebar = false
         switch tab {
         case .library:
             if selectedFilter == nil { selectedSection = .filter(settings.defaultView) }
@@ -541,9 +749,33 @@ struct ContentView: View {
                 .environmentObject(transfer)
                 .environmentObject(settings)
                 .navigationTitle(settings.text("transfer.title"))
+        } else if let folderID = selectedFolderID {
+            folderDetail(folderID)
         } else {
             photoGridDetail
         }
+    }
+
+    private func folderDetail(_ folderID: AlbumFolder.ID) -> some View {
+        let folder = library.folders.first(where: { $0.id == folderID })
+        let albums = (folder?.albumIDs ?? []).compactMap { id in
+            library.albums.first(where: { $0.id == id })
+        }
+        return FolderAlbumsView(
+            albums: albums,
+            coverURL: { album in
+                guard let firstID = album.photoIDs.first,
+                      let photo = library.photos.first(where: { $0.id == firstID }) else { return nil }
+                return library.fileURL(for: photo)
+            },
+            createAction: { startCreateAlbum(inFolder: folderID) },
+            openAlbum: { selectedSection = .album($0.id) }
+        )
+        .navigationTitle(folder?.name ?? settings.text("folder.title"))
+        #if os(iOS)
+        .navigationBarTitleDisplayMode(.inline)
+        #endif
+        .navigationSubtitleOnMacOS(settings.format("folder.albumsCount", albums.count))
     }
 
     private var photoGridDetail: some View {
@@ -580,6 +812,7 @@ struct ContentView: View {
                                 : "line.3.horizontal.decrease.circle"
                         )
                     }
+                    .hideMenuIndicatorOnMacOS()
                     .helpOnMacOS(settings.text("action.filter"))
 
                     Menu {
@@ -592,6 +825,7 @@ struct ContentView: View {
                                 : settings.groupingMode.systemImage
                         )
                     }
+                    .hideMenuIndicatorOnMacOS()
                     .helpOnMacOS(settings.text("action.viewAndSort"))
 
                     if !visiblePhotos.isEmpty {
@@ -603,6 +837,7 @@ struct ContentView: View {
                         } label: {
                             Label(settings.text("action.selection"), systemImage: "checkmark.rectangle.stack")
                         }
+                        .hideMenuIndicatorOnMacOS()
                         .helpOnMacOS(settings.text("action.selection"))
                     }
 
@@ -631,6 +866,7 @@ struct ContentView: View {
                         } label: {
                             Label(settings.text("album.menu"), systemImage: "folder.badge.plus")
                         }
+                        .hideMenuIndicatorOnMacOS()
                         .helpOnMacOS(settings.text("album.addHelp"))
                     }
 
@@ -660,12 +896,13 @@ struct ContentView: View {
                         } label: {
                             Label(settings.text("transfer.send"), systemImage: "square.and.arrow.up")
                         }
+                        .hideMenuIndicatorOnMacOS()
                         .helpOnMacOS(settings.text("action.sendHelp"))
                     }
 
                     if !selectedPhotos.isEmpty {
                         Button(role: .destructive) {
-                            isConfirmingDeletion = true
+                            library.requestDeletePhotos(withIDs: selectedPhotos)
                         } label: {
                             Label(settings.text("action.delete"), systemImage: "trash")
                         }
@@ -689,12 +926,20 @@ struct ContentView: View {
                         } label: {
                             Label(settings.text("action.import"), systemImage: "plus")
                         }
+                        .hideMenuIndicatorOnMacOS()
                         .helpOnMacOS(settings.text("action.importHelp"))
                         #else
                         Button { isShowingImportOptions = true } label: {
                             Label(settings.text("action.import"), systemImage: "plus")
                         }
                         #endif
+                    }
+
+                    if let folderID = selectedFolderID {
+                        Button { startCreateAlbum(inFolder: folderID) } label: {
+                            Label(settings.text("folder.createAlbum"), systemImage: "folder.badge.plus")
+                        }
+                        .helpOnMacOS(settings.text("folder.createAlbum"))
                     }
                 }
             }
@@ -789,14 +1034,6 @@ struct ContentView: View {
         isSelectionMode = false
     }
 
-    /// 在用户确认后删除当前选中的照片并清空选择状态。
-    private func deleteSelectedPhotos() {
-        library.deletePhotos(withIDs: selectedPhotos)
-        selectedPhotos.removeAll()
-        isSelectionMode = false
-        previewedPhoto = nil
-    }
-
     /// 打开当前唯一选中照片的大图预览。
     private func previewSelectedPhoto() {
         guard selectedPhotos.count == 1,
@@ -807,19 +1044,24 @@ struct ContentView: View {
 
     // MARK: - 相簿管理
 
-    private func startCreateAlbum() {
+    private func startCreateAlbum(inFolder folderID: AlbumFolder.ID? = nil) {
+        targetFolderForNewAlbum = folderID
         newAlbumName = ""
         isCreatingAlbum = true
     }
 
     private func commitCreateAlbum() {
         guard let album = library.createAlbum(name: newAlbumName) else { return }
+        if let folderID = targetFolderForNewAlbum {
+            library.moveAlbum(album.id, toFolder: folderID)
+        }
         if !selectedPhotos.isEmpty {
             library.addPhotos(selectedPhotos, toAlbumID: album.id)
         }
         selectedSection = .album(album.id)
         clearSelection()
         newAlbumName = ""
+        targetFolderForNewAlbum = nil
     }
 
     private func startRenameAlbum(_ album: Album) {
@@ -834,13 +1076,52 @@ struct ContentView: View {
         albumToRename = nil
     }
 
-    private func commitDeleteAlbum() {
-        guard let album = albumToDelete else { return }
+    private func deleteAlbum(_ album: Album) {
         if selectedSection == .album(album.id) {
             selectedSection = .filter(.allMedia)
         }
         library.deleteAlbum(id: album.id)
         albumToDelete = nil
+    }
+
+    // MARK: - 文件夹管理
+
+    private func startCreateFolder() {
+        newFolderName = ""
+        isCreatingFolder = true
+    }
+
+    private func commitCreateFolder() {
+        guard library.createFolder(name: newFolderName) != nil else { return }
+        newFolderName = ""
+    }
+
+    private func startRenameFolder(_ folder: AlbumFolder) {
+        folderToRename = folder
+        renameFolderName = folder.name
+        isRenamingFolder = true
+    }
+
+    private func commitRenameFolder() {
+        guard let folder = folderToRename else { return }
+        library.renameFolder(id: folder.id, to: renameFolderName)
+        folderToRename = nil
+    }
+
+    private func deleteFolder(_ folder: AlbumFolder, deleteAlbums: Bool) {
+        if selectedSection == .folder(folder.id) {
+            selectedSection = .filter(.allMedia)
+        }
+        if deleteAlbums {
+            for albumID in folder.albumIDs {
+                if selectedSection == .album(albumID) {
+                    selectedSection = .filter(.allMedia)
+                }
+                library.deleteAlbum(id: albumID)
+            }
+        }
+        library.deleteFolder(id: folder.id)
+        folderToDelete = nil
     }
 }
 
@@ -855,6 +1136,7 @@ struct ContentView: View {
 private enum SidebarSelection: Hashable {
     case filter(PhotoFilter)
     case uncategorized
+    case folder(AlbumFolder.ID)
     case album(Album.ID)
     case lanTransfer
 }
@@ -864,6 +1146,7 @@ enum PhotoGridEmptyState {
     case library
     case videos
     case album
+    case folder
     case uncategorized
 }
 
@@ -888,11 +1171,11 @@ private struct SelectionFloatingBar: View {
                 .frame(height: 18)
 
             Button(action: clearAction) {
-                Label(settings.text("action.clearSelection"), systemImage: "xmark")
+                Text(settings.text("action.clearSelection"))
                     .font(.subheadline.weight(.medium))
+                    .foregroundStyle(Color.primary)
             }
-            .buttonStyle(.bordered)
-            .controlSize(.small)
+            .buttonStyle(.plain)
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
@@ -904,6 +1187,101 @@ private struct SelectionFloatingBar: View {
         .shadow(color: .black.opacity(0.12), radius: 10, y: 4)
         .frame(maxWidth: 360)
         .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+/// 文件夹详情页：以封面卡片展示文件夹内的相簿，并提供新建相簿入口。
+private struct FolderAlbumsView: View {
+    let albums: [Album]
+    let coverURL: (Album) -> URL?
+    let createAction: () -> Void
+    let openAlbum: (Album) -> Void
+
+    @EnvironmentObject private var settings: AppSettings
+
+    private let columns = [GridItem(.adaptive(minimum: 170), spacing: 18)]
+
+    var body: some View {
+        Group {
+            if albums.isEmpty {
+                ContentUnavailableView {
+                    Label(settings.text("empty.folder.title"), systemImage: "folder.fill")
+                } description: {
+                    Text(settings.text("empty.folder.description"))
+                } actions: {
+                    Button(settings.text("folder.createAlbum"), action: createAction)
+                        .buttonStyle(.borderedProminent)
+                }
+            } else {
+                ScrollView {
+                    LazyVGrid(columns: columns, spacing: 20) {
+                        ForEach(albums) { album in
+                            albumCard(album)
+                        }
+                    }
+                    .padding(20)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color.appWindowBackground)
+    }
+
+    @ViewBuilder
+    private func albumCard(_ album: Album) -> some View {
+        let content = VStack(alignment: .leading, spacing: 8) {
+            ZStack {
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .fill(Color.primary.opacity(0.06))
+                if let url = coverURL(album), let image = loadPlatformImage(from: url) {
+                    Image(platformImage: image)
+                        .resizable()
+                        .scaledToFill()
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .clipped()
+                        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                } else {
+                    Image(systemName: "folder")
+                        .font(.system(size: 34))
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .aspectRatio(4 / 3, contentMode: .fit)
+            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+
+            Text(album.name)
+                .font(.subheadline.weight(.semibold))
+                .lineLimit(1)
+            Text("\(album.photoIDs.count)")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .monospacedDigit()
+        }
+        .contentShape(Rectangle())
+
+        #if os(macOS)
+        Button(action: { openAlbum(album) }) {
+            content
+        }
+        .buttonStyle(.plain)
+        #else
+        NavigationLink(value: SidebarSelection.album(album.id)) {
+            content
+        }
+        .buttonStyle(.plain)
+        #endif
+    }
+}
+
+private extension View {
+    /// 保留原生菜单样式，只隐藏 macOS 工具栏菜单右侧的下拉箭头。
+    @ViewBuilder
+    func hideMenuIndicatorOnMacOS() -> some View {
+        #if os(macOS)
+        menuIndicator(.hidden)
+        #else
+        self
+        #endif
     }
 }
 

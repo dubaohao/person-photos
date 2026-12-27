@@ -6,7 +6,10 @@ import UniformTypeIdentifiers
 final class PhotoLibrary: ObservableObject {
     @Published private(set) var photos: [PhotoItem] = []
     @Published private(set) var albums: [Album] = []
+    @Published private(set) var folders: [AlbumFolder] = []
     @Published var errorMessage: String?
+    /// 待二次确认的照片删除集合；所有删除入口统一经过这里。
+    @Published var pendingDeleteIDs: Set<PhotoItem.ID> = []
 
     private let fileManager = FileManager.default
     private let libraryDirectory: URL
@@ -27,6 +30,10 @@ final class PhotoLibrary: ObservableObject {
         libraryDirectory.appendingPathComponent("albums.json", isDirectory: false)
     }
 
+    private var foldersURL: URL {
+        libraryDirectory.appendingPathComponent("folders.json", isDirectory: false)
+    }
+
     /// 尚未归入任何自建相簿的照片 ID；随导入与归类自动变化。
     var uncategorizedPhotoIDs: Set<PhotoItem.ID> {
         let categorized = albums.reduce(into: Set<PhotoItem.ID>()) { $0.formUnion($1.photoIDs) }
@@ -40,6 +47,7 @@ final class PhotoLibrary: ObservableObject {
         createLibraryDirectory()
         loadPhotos()
         loadAlbums()
+        loadFolders()
     }
 
     /// 返回某张照片在当前照片库中的本地文件地址。
@@ -267,6 +275,22 @@ final class PhotoLibrary: ObservableObject {
         savePhotos()
     }
 
+    /// 请求删除照片：先交由二次确认弹窗，用户确认后才真正执行。
+    func requestDeletePhotos(withIDs ids: Set<PhotoItem.ID>) {
+        guard !ids.isEmpty else { return }
+        pendingDeleteIDs = ids
+    }
+
+    func cancelPendingDeletion() {
+        pendingDeleteIDs.removeAll()
+    }
+
+    func confirmPendingDeletion() {
+        let ids = pendingDeleteIDs
+        pendingDeleteIDs.removeAll()
+        deletePhotos(withIDs: ids)
+    }
+
     /// 删除指定照片的文件和元数据，并保留未能删除的其他项目。
     func deletePhotos(withIDs ids: Set<PhotoItem.ID>) {
         var deletedIDs: Set<PhotoItem.ID> = []
@@ -329,6 +353,12 @@ final class PhotoLibrary: ObservableObject {
         guard albums.contains(where: { $0.id == id }) else { return }
         albums.removeAll { $0.id == id }
         saveAlbums()
+        var folderUpdated = false
+        for index in folders.indices where folders[index].albumIDs.contains(id) {
+            folders[index].albumIDs.removeAll { $0 == id }
+            folderUpdated = true
+        }
+        if folderUpdated { saveFolders() }
     }
 
     /// 按拖动结果调整相簿在侧边栏中的顺序。
@@ -337,6 +367,86 @@ final class PhotoLibrary: ObservableObject {
         updated.move(fromOffsets: source, toOffset: destination)
         albums = updated
         saveAlbums()
+    }
+
+    // MARK: - 相簿文件夹
+
+    /// 返回指定相簿所在的文件夹；未归组时返回 nil。
+    func folder(containing albumID: Album.ID) -> AlbumFolder? {
+        folders.first(where: { $0.albumIDs.contains(albumID) })
+    }
+
+    /// 未归入任何文件夹的相簿，保持原有侧边栏顺序。
+    var ungroupedAlbums: [Album] {
+        let grouped = folders.reduce(into: Set<Album.ID>()) { $0.formUnion($1.albumIDs) }
+        return albums.filter { !grouped.contains($0.id) }
+    }
+
+    func createFolder(name: String) -> AlbumFolder? {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return nil }
+        let folder = AlbumFolder(id: UUID(), name: trimmed, albumIDs: [], createdAt: Date())
+        folders.append(folder)
+        saveFolders()
+        return folder
+    }
+
+    func renameFolder(id: AlbumFolder.ID, to name: String) {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, let index = folders.firstIndex(where: { $0.id == id }) else { return }
+        var updated = folders
+        updated[index].name = trimmed
+        folders = updated
+        saveFolders()
+    }
+
+    /// 删除文件夹分组，相簿本身保留并回到未归组列表。
+    func deleteFolder(id: AlbumFolder.ID) {
+        guard folders.contains(where: { $0.id == id }) else { return }
+        folders.removeAll { $0.id == id }
+        saveFolders()
+    }
+
+    func moveFolder(from source: IndexSet, to destination: Int) {
+        var updated = folders
+        updated.move(fromOffsets: source, toOffset: destination)
+        folders = updated
+        saveFolders()
+    }
+
+    /// 将相簿移入指定文件夹（单归属）；传 nil 表示移出到未归组相簿。
+    func moveAlbum(_ albumID: Album.ID, toFolder folderID: AlbumFolder.ID?) {
+        guard albums.contains(where: { $0.id == albumID }) else { return }
+        var updated = folders.map { folder -> AlbumFolder in
+            var copy = folder
+            copy.albumIDs.removeAll { $0 == albumID }
+            return copy
+        }
+        if let folderID, let target = updated.firstIndex(where: { $0.id == folderID }) {
+            updated[target].albumIDs.append(albumID)
+        }
+        folders = updated
+        saveFolders()
+    }
+
+    /// 将相簿拖动到同一分组（文件夹或未归组）内某个目标相簿的位置。
+    func reorderAlbum(_ sourceID: Album.ID, relativeTo targetID: Album.ID) {
+        if folder(containing: targetID) == nil {
+            guard let from = albums.firstIndex(where: { $0.id == sourceID }),
+                  let to = albums.firstIndex(where: { $0.id == targetID }) else { return }
+            var updated = albums
+            updated.move(fromOffsets: IndexSet(integer: from), toOffset: from < to ? to + 1 : to)
+            albums = updated
+            saveAlbums()
+            return
+        }
+        guard let folderIndex = folders.firstIndex(where: { $0.albumIDs.contains(targetID) }),
+              let from = folders[folderIndex].albumIDs.firstIndex(of: sourceID),
+              let to = folders[folderIndex].albumIDs.firstIndex(of: targetID) else { return }
+        var updated = folders
+        updated[folderIndex].albumIDs.move(fromOffsets: IndexSet(integer: from), toOffset: from < to ? to + 1 : to)
+        folders = updated
+        saveFolders()
     }
 
     /// 将照片加入指定相簿，支持一张照片归属多个相簿。
@@ -421,6 +531,22 @@ final class PhotoLibrary: ObservableObject {
         }
     }
 
+    private func loadFolders() {
+        guard fileManager.fileExists(atPath: foldersURL.path) else { return }
+        do {
+            let data = try Data(contentsOf: foldersURL)
+            let decoded = try JSONDecoder().decode([AlbumFolder].self, from: data)
+            let existingAlbumIDs = Set(albums.map(\.id))
+            folders = decoded.map { folder in
+                var cleaned = folder
+                cleaned.albumIDs = folder.albumIDs.filter { existingAlbumIDs.contains($0) }
+                return cleaned
+            }
+        } catch {
+            errorMessage = AppLocalization.format("error.loadLibrary", error.localizedDescription)
+        }
+    }
+
     /// 使用原子写入保存当前照片元数据，避免中途写入损坏清单。
     private func savePhotos() {
         do {
@@ -440,6 +566,17 @@ final class PhotoLibrary: ObservableObject {
             encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
             let data = try encoder.encode(albums)
             try data.write(to: albumsURL, options: .atomic)
+        } catch {
+            errorMessage = AppLocalization.format("error.saveLibrary", error.localizedDescription)
+        }
+    }
+
+    private func saveFolders() {
+        do {
+            let encoder = JSONEncoder()
+            encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+            let data = try encoder.encode(folders)
+            try data.write(to: foldersURL, options: .atomic)
         } catch {
             errorMessage = AppLocalization.format("error.saveLibrary", error.localizedDescription)
         }

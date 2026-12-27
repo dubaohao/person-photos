@@ -212,3 +212,20 @@
 "error.lan.directory" = "无法创建接收目录：%@";
 "error.lan.missingFile" = "找不到照片文件“%@”。";
 "error.lan.send" = "向“%@”发送失败：%@";
+
+"folder.title" = "文件夹";
+"folder.create.title" = "新建文件夹";
+"folder.namePlaceholder" = "文件夹名称";
+"folder.rename.title" = "重命名文件夹";
+"folder.rename" = "重命名文件夹";
+"folder.delete" = "删除文件夹";
+"folder.delete.title" = "删除文件夹？";
+"folder.delete.message" = "文件夹“%@”中有 %ld 个相簿。请选择如何处理，照片都会保留在所有资源中。";
+"folder.deleteOnly" = "仅删除文件夹，保留相簿";
+"folder.deleteWithAlbums" = "同时删除其中相簿";
+"folder.moveTo" = "移入文件夹";
+"folder.ungrouped" = "未归组相簿";
+"folder.createAlbum" = "在此文件夹中新建相簿";
+"empty.folder.title" = "这个文件夹还没有相簿";
+"empty.folder.description" = "点击工具栏的“在此文件夹中新建相簿”，或把现有相簿拖进来。";
+"folder.albumsCount" = "%ld 个相簿";

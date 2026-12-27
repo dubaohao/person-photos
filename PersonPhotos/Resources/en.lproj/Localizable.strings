@@ -212,3 +212,20 @@
 "error.lan.directory" = "Cannot create the receiving directory: %@";
 "error.lan.missingFile" = "Cannot find photo file “%@”.";
 "error.lan.send" = "Failed to send to “%@”: %@";
+
+"folder.title" = "Folders";
+"folder.create.title" = "New Folder";
+"folder.namePlaceholder" = "Folder name";
+"folder.rename.title" = "Rename Folder";
+"folder.rename" = "Rename Folder";
+"folder.delete" = "Delete Folder";
+"folder.delete.title" = "Delete Folder?";
+"folder.delete.message" = "Folder “%@” contains %ld albums. Choose what to do; photos always remain in All Media.";
+"folder.deleteOnly" = "Delete Folder Only";
+"folder.deleteWithAlbums" = "Also Delete Albums";
+"folder.moveTo" = "Move to Folder";
+"folder.ungrouped" = "Ungrouped Albums";
+"folder.createAlbum" = "New Album in Folder";
+"empty.folder.title" = "This Folder Has No Albums";
+"empty.folder.description" = "Use “New Album in Folder” in the toolbar, or drag an existing album here.";
+"folder.albumsCount" = "%ld Albums";

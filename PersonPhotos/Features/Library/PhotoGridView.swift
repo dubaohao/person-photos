@@ -24,8 +24,6 @@ struct PhotoGridView: View {
     @State private var marqueeEnd: CGPoint?
     @State private var dragBaseSelection: Set<PhotoItem.ID> = []
     @State private var didMarquee = false
-    @State private var contextDeleteIDs: Set<PhotoItem.ID> = []
-    @State private var isConfirmingContextDeletion = false
 
     /// macOS 可直接拖动框选；iOS 在长按进入多选后启用框选。
     private var isMarqueeEnabled: Bool {
@@ -185,19 +183,6 @@ struct PhotoGridView: View {
                 marqueeStart = nil
                 marqueeEnd = nil
             }
-        }
-        .alert(settings.text("delete.title"), isPresented: $isConfirmingContextDeletion) {
-            Button(settings.text("action.cancel"), role: .cancel) {
-                contextDeleteIDs.removeAll()
-            }
-            Button(settings.text("action.delete"), role: .destructive) {
-                library.deletePhotos(withIDs: contextDeleteIDs)
-                selectedPhotos.subtract(contextDeleteIDs)
-                contextDeleteIDs.removeAll()
-                if selectedPhotos.isEmpty { isSelectionMode = false }
-            }
-        } message: {
-            Text(settings.format("delete.message", contextDeleteIDs.count))
         }
     }
 
@@ -375,10 +360,10 @@ struct PhotoGridView: View {
         #endif
         Divider()
         Button(role: .destructive) {
-            contextDeleteIDs = selectedPhotos.contains(photo.id) && selectedPhotos.count > 1
+            let ids = selectedPhotos.contains(photo.id) && selectedPhotos.count > 1
                 ? selectedPhotos
                 : [photo.id]
-            isConfirmingContextDeletion = true
+            library.requestDeletePhotos(withIDs: ids)
         } label: {
             Label(settings.text("action.delete"), systemImage: "trash")
         }
@@ -413,6 +398,12 @@ struct PhotoGridView: View {
                     Label(settings.text("empty.album.title"), systemImage: "folder")
                 } description: {
                     Text(settings.text("empty.album.description"))
+                }
+            case .folder:
+                ContentUnavailableView {
+                    Label(settings.text("empty.folder.title"), systemImage: "folder.fill")
+                } description: {
+                    Text(settings.text("empty.folder.description"))
                 }
             case .uncategorized:
                 ContentUnavailableView {

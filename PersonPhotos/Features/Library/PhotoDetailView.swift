@@ -64,14 +64,6 @@ struct PhotoDetailView: View {
         .overlay(alignment: .topTrailing) {
             HStack(spacing: 10) {
                 overlayAction(
-                    showInfo ? "info.circle.fill" : "info.circle",
-                    tint: showInfo ? Color.accentColor : .primary,
-                    label: settings.text("detail.info")
-                ) {
-                    withAnimation(.easeInOut(duration: 0.2)) { showInfo.toggle() }
-                }
-
-                overlayAction(
                     currentPhoto.isFavorite ? "heart.fill" : "heart",
                     tint: currentPhoto.isFavorite ? .pink : .primary,
                     label: settings.text(currentPhoto.isFavorite ? "action.unfavorite" : "action.favorite")
@@ -105,14 +97,33 @@ struct PhotoDetailView: View {
             }
             .padding(16)
         }
-        .overlay(alignment: .bottomTrailing) {
-            if showInfo {
-                infoOverlay
-            } else {
-                captionOverlay
+        .overlay(alignment: .bottom) {
+            VStack(alignment: .trailing, spacing: 10) {
+                if showInfo {
+                    infoOverlay
+                }
+                HStack(alignment: .bottom, spacing: 12) {
+                    if !showInfo {
+                        captionOverlay
+                    }
+                    Spacer(minLength: 0)
+                    infoToggleButton
+                }
             }
+            .frame(maxWidth: .infinity)
+            .padding(16)
         }
         .animation(.easeInOut(duration: 0.2), value: showInfo)
+    }
+
+    private var infoToggleButton: some View {
+        overlayAction(
+            showInfo ? "info.circle.fill" : "info.circle",
+            tint: showInfo ? Color.accentColor : .primary,
+            label: settings.text("detail.info")
+        ) {
+            withAnimation(.easeInOut(duration: 0.2)) { showInfo.toggle() }
+        }
     }
 
     /// 默认浮层：只展示文件名与时间。
@@ -139,7 +150,6 @@ struct PhotoDetailView: View {
                 .strokeBorder(Color.primary.opacity(0.12), lineWidth: 1)
         }
         .shadow(color: .black.opacity(0.08), radius: 4, y: 1)
-        .padding(16)
     }
 
     /// 点击「信息」后展开的半透明详情浮层。
@@ -218,7 +228,6 @@ struct PhotoDetailView: View {
                 .strokeBorder(Color.primary.opacity(0.12), lineWidth: 1)
         }
         .shadow(color: .black.opacity(0.12), radius: 8, y: 3)
-        .padding(16)
     }
 
     /// 独立绘制圆形背景，避免 macOS 原生 Menu 按钮样式吞掉 label 的毛玻璃背景。
@@ -240,6 +249,9 @@ struct PhotoDetailView: View {
                     .contentShape(Circle())
             }
             .menuStyle(.borderlessButton)
+            #if os(macOS)
+            .menuIndicator(.hidden)
+            #endif
             .helpOnMacOS(settings.text("transfer.send"))
         }
         .frame(width: 40, height: 40)

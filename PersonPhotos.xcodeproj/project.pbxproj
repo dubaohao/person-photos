@@ -26,6 +26,7 @@
 		A10000000000000000000126 /* Album.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000037 /* Album.swift */; };
 		A10000000000000000000127 /* SystemPhotosPicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000038 /* SystemPhotosPicker.swift */; };
 		A10000000000000000000128 /* PhotosLibraryPicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000039 /* PhotosLibraryPicker.swift */; };
+		A10000000000000000000129 /* AlbumFolder.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000040 /* AlbumFolder.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -51,6 +52,7 @@
 		A10000000000000000000037 /* Album.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Album.swift; sourceTree = "<group>"; };
 		A10000000000000000000038 /* SystemPhotosPicker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SystemPhotosPicker.swift; sourceTree = "<group>"; };
 		A10000000000000000000039 /* PhotosLibraryPicker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotosLibraryPicker.swift; sourceTree = "<group>"; };
+		A10000000000000000000040 /* AlbumFolder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AlbumFolder.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -146,6 +148,7 @@
 			children = (
 				A10000000000000000000002 /* PhotoItem.swift */,
 				A10000000000000000000037 /* Album.swift */,
+				A10000000000000000000040 /* AlbumFolder.swift */,
 			);
 			path = Models;
 			sourceTree = "<group>";
@@ -291,6 +294,7 @@
 				A10000000000000000000126 /* Album.swift in Sources */,
 				A10000000000000000000127 /* SystemPhotosPicker.swift in Sources */,
 				A10000000000000000000128 /* PhotosLibraryPicker.swift in Sources */,
+				A10000000000000000000129 /* AlbumFolder.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
