@@ -19,12 +19,20 @@ struct LANTransferView: View {
                     Button {
                         transfer.refreshPeers()
                     } label: {
-                        Label(settings.text("action.refresh"), systemImage: "arrow.clockwise")
-                            .font(.caption.weight(.medium))
+                        HStack(spacing: 6) {
+                            if transfer.isRefreshingPeers {
+                                ProgressView()
+                                    .controlSize(.small)
+                            } else {
+                                Image(systemName: "arrow.clockwise")
+                            }
+                            Text(settings.text("action.refresh"))
+                        }
+                        .font(.caption.weight(.medium))
                     }
                     .buttonStyle(.bordered)
                     .controlSize(.small)
-                    .disabled(!transfer.isEnabled)
+                    .disabled(!transfer.isEnabled || transfer.isRefreshingPeers)
                 }
 
                 if transfer.peers.isEmpty {
@@ -36,18 +44,6 @@ struct LANTransferView: View {
                         }
                     }
                 }
-
-                Text(settings.text("transfer.sendHint"))
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.horizontal, 2)
-
-                Text(settings.text("transfer.description"))
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.horizontal, 2)
             }
             .padding(22)
             .frame(maxWidth: 720)
@@ -187,16 +183,24 @@ struct LANTransferView: View {
                 Circle()
                     .fill(Color.accentColor.opacity(0.10))
                     .frame(width: 56, height: 56)
-                Image(systemName: "antenna.radiowaves.left.and.right")
-                    .font(.system(size: 24))
-                    .foregroundStyle(Color.accentColor)
+                if transfer.isRefreshingPeers {
+                    ProgressView()
+                        .controlSize(.large)
+                        .tint(Color.accentColor)
+                } else {
+                    Image(systemName: "antenna.radiowaves.left.and.right")
+                        .font(.system(size: 24))
+                        .foregroundStyle(Color.accentColor)
+                }
             }
-            Text(settings.text("transfer.noPeers"))
+            Text(settings.text(transfer.isRefreshingPeers ? "transfer.searching" : "transfer.noPeers"))
                 .font(.headline)
-            Button(settings.text("action.refresh")) { transfer.refreshPeers() }
-                .buttonStyle(.bordered)
-                .controlSize(.small)
-                .disabled(!transfer.isEnabled)
+            if !transfer.isRefreshingPeers {
+                Button(settings.text("action.refresh")) { transfer.refreshPeers() }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                    .disabled(!transfer.isEnabled)
+            }
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 28)

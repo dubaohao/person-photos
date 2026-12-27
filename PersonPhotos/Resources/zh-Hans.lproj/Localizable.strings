@@ -187,7 +187,7 @@
 "transfer.noSelection" = "请先在相簿中选中要发送的照片或视频。";
 "transfer.nearbyDevices" = "附近设备";
 "transfer.noPeers" = "暂未发现附近设备";
-"transfer.sendHint" = "在相簿中选中照片后，点击工具栏的“发送”选择附近设备。";
+"transfer.searching" = "正在搜索附近设备…";
 "transfer.progress.title" = "传输状态";
 "transfer.progress.idle" = "当前没有进行中的传输";
 "transfer.device.status" = "已发现";

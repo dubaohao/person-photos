@@ -187,7 +187,7 @@
 "transfer.noSelection" = "Select photos or videos in the library first to send them.";
 "transfer.nearbyDevices" = "Nearby Devices";
 "transfer.noPeers" = "No nearby devices found";
-"transfer.sendHint" = "Select photos in the library, then choose Send in the toolbar to pick a nearby device.";
+"transfer.searching" = "Searching for nearby devices…";
 "transfer.progress.title" = "Transfer Status";
 "transfer.progress.idle" = "No transfers in progress";
 "transfer.device.status" = "Discovered";

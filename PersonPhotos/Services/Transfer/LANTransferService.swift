@@ -14,6 +14,7 @@ final class LANTransferService: ObservableObject {
         }
     }
     @Published private(set) var peers: [LANPeer] = []
+    @Published private(set) var isRefreshingPeers = false
     @Published var incomingTransfer: LANIncomingTransfer?
     @Published private(set) var receiptProgress: LANTransferProgress?
     @Published private(set) var sendProgress: LANTransferProgress?
@@ -29,6 +30,7 @@ final class LANTransferService: ObservableObject {
     private let defaults = UserDefaults.standard
     private var isRunning = false
     private var cancelSendRequested = false
+    private var refreshTask: Task<Void, Never>?
 
     init(library: PhotoLibrary) {
         self.library = library
@@ -47,6 +49,9 @@ final class LANTransferService: ObservableObject {
     /// 停止局域网服务与设备浏览，并终止未完成的任务。
     func stop() {
         isRunning = false
+        refreshTask?.cancel()
+        refreshTask = nil
+        isRefreshingPeers = false
         browser?.cancel()
         browser = nil
         server.stop()
@@ -59,11 +64,18 @@ final class LANTransferService: ObservableObject {
         sendProgress = nil
     }
 
-    /// 重新搜索局域网内的设备。
+    /// 重新搜索局域网内的设备，至少展示 1 秒搜索状态以给出明确反馈。
     func refreshPeers() {
         guard isEnabled else { return }
+        refreshTask?.cancel()
+        isRefreshingPeers = true
         peers.removeAll()
         startBrowser()
+        refreshTask = Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 1_000_000_000)
+            guard !Task.isCancelled else { return }
+            isRefreshingPeers = false
+        }
     }
 
     private func startBrowser() {

@@ -41,6 +41,9 @@ struct ContentView: View {
 #if os(macOS)
     @State private var isDropTargeted = false
     @State private var isShowingPhotosLibraryPicker = false
+    @State private var highlightedAlbumID: Album.ID?
+    @State private var highlightedFolderID: AlbumFolder.ID?
+    @State private var isUngroupedDropTargeted = false
 #endif
 
     private var selectedFilter: PhotoFilter? {
@@ -177,15 +180,6 @@ struct ContentView: View {
         }
     }
 
-    private func moveSidebarFilter(dragged payload: String, over target: PhotoFilter) -> Bool {
-        guard payload.hasPrefix("filter:"),
-              let source = PhotoFilter(rawValue: String(payload.dropFirst("filter:".count))),
-              let from = settings.sidebarOrder.firstIndex(of: source),
-              let to = settings.sidebarOrder.firstIndex(of: target) else { return false }
-        settings.moveSidebarFilter(from: IndexSet(integer: from), to: from < to ? to + 1 : to)
-        return true
-    }
-
     private func moveAlbum(dragged payload: String, over target: Album) -> Bool {
         guard payload.hasPrefix("album:"),
               let sourceID = UUID(uuidString: String(payload.dropFirst("album:".count))),
@@ -201,17 +195,18 @@ struct ContentView: View {
     }
 
     private func handleFolderDrop(_ payload: String, on folder: AlbumFolder) -> Bool {
-        if payload.hasPrefix("album:") {
-            guard let albumID = UUID(uuidString: String(payload.dropFirst("album:".count))),
-                  library.albums.contains(where: { $0.id == albumID }) else { return false }
-            library.moveAlbum(albumID, toFolder: folder.id)
-            return true
-        }
-        guard payload.hasPrefix("folder:"),
-              let sourceID = UUID(uuidString: String(payload.dropFirst("folder:".count))),
-              let from = library.folders.firstIndex(where: { $0.id == sourceID }),
-              let to = library.folders.firstIndex(where: { $0.id == folder.id }) else { return false }
-        library.moveFolder(from: IndexSet(integer: from), to: from < to ? to + 1 : to)
+        guard payload.hasPrefix("album:"),
+              let albumID = UUID(uuidString: String(payload.dropFirst("album:".count))),
+              library.albums.contains(where: { $0.id == albumID }) else { return false }
+        library.moveAlbum(albumID, toFolder: folder.id)
+        return true
+    }
+
+    private func moveAlbumToUngrouped(_ payload: String) -> Bool {
+        guard payload.hasPrefix("album:"),
+              let albumID = UUID(uuidString: String(payload.dropFirst("album:".count))),
+              library.albums.contains(where: { $0.id == albumID }) else { return false }
+        library.moveAlbum(albumID, toFolder: nil)
         return true
     }
 
@@ -219,6 +214,7 @@ struct ContentView: View {
     private func sidebarAlbumRow(_ album: Album) -> some View {
         Label(album.name, systemImage: "folder")
             .badge(album.photoIDs.count)
+            .contentShape(Rectangle())
             .contextMenu {
                 Button(settings.text("album.rename")) { startRenameAlbum(album) }
                 Button(settings.text("album.delete"), role: .destructive) {
@@ -240,7 +236,14 @@ struct ContentView: View {
             .dropDestination(for: String.self) { items, _ in
                 guard let item = items.first else { return false }
                 return moveAlbum(dragged: item, over: album)
+            } isTargeted: { targeted in
+                highlightedAlbumID = targeted ? album.id : nil
             }
+            .listRowBackground(
+                highlightedAlbumID == album.id
+                    ? Color.accentColor.opacity(0.14)
+                    : Color.clear
+            )
             .tag(SidebarSelection.album(album.id))
     }
     #endif
@@ -489,17 +492,27 @@ struct ContentView: View {
                         Label(settings.text(filter.localizationKey), systemImage: filter.systemImage)
                             .badge(sidebarCount(for: .filter(filter)))
                             .tag(SidebarSelection.filter(filter))
-                            .draggable("filter:\(filter.rawValue)")
-                            .dropDestination(for: String.self) { items, _ in
-                                guard let item = items.first else { return false }
-                                return moveSidebarFilter(dragged: item, over: filter)
-                            }
+                    }
+                    .onMove { source, destination in
+                        settings.moveSidebarFilter(from: source, to: destination)
                     }
                 }
 
                 Section {
                     Label(settings.text("album.uncategorized"), systemImage: "tray")
                         .badge(library.uncategorizedPhotoIDs.count)
+                        .contentShape(Rectangle())
+                        .dropDestination(for: String.self) { items, _ in
+                            guard let item = items.first else { return false }
+                            return moveAlbumToUngrouped(item)
+                        } isTargeted: { targeted in
+                            isUngroupedDropTargeted = targeted
+                        }
+                        .listRowBackground(
+                            isUngroupedDropTargeted
+                                ? Color.accentColor.opacity(0.14)
+                                : Color.clear
+                        )
                         .tag(SidebarSelection.uncategorized)
 
                     ForEach(library.ungroupedAlbums) { album in
@@ -535,13 +548,22 @@ struct ContentView: View {
                                     isConfirmingFolderDeletion = true
                                 }
                             }
-                            .draggable("folder:\(folder.id.uuidString)")
                             .dropDestination(for: String.self) { items, _ in
                                 guard let item = items.first else { return false }
                                 return handleFolderDrop(item, on: folder)
+                            } isTargeted: { targeted in
+                                highlightedFolderID = targeted ? folder.id : nil
                             }
                             .tag(SidebarSelection.folder(folder.id))
                         }
+                        .listRowBackground(
+                            highlightedFolderID == folder.id
+                                ? Color.accentColor.opacity(0.14)
+                                : Color.clear
+                        )
+                    }
+                    .onMove { source, destination in
+                        library.moveFolder(from: source, to: destination)
                     }
                 } header: {
                     HStack {
@@ -559,6 +581,13 @@ struct ContentView: View {
                         .buttonStyle(.plain)
                         .padding(.trailing, 8)
                         .helpOnMacOS(settings.text("album.create.title"))
+                    }
+                    .contentShape(Rectangle())
+                    .dropDestination(for: String.self) { items, _ in
+                        guard let item = items.first else { return false }
+                        return moveAlbumToUngrouped(item)
+                    } isTargeted: { targeted in
+                        isUngroupedDropTargeted = targeted
                     }
                 }
 
