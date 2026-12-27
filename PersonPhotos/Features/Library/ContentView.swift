@@ -11,6 +11,7 @@ struct ContentView: View {
     @State private var searchText = ""
     @State private var isImporting = false
     @State private var isConfirmingDeletion = false
+    @State private var isShowingSettings = false
 
     private var visiblePhotos: [PhotoItem] {
         let filter = selectedFilter ?? .all
@@ -59,7 +60,7 @@ struct ContentView: View {
                 hasSearchText: !searchText.isEmpty
             )
             .navigationTitle(navigationTitle)
-            .navigationSubtitle(settings.format("photos.count", visiblePhotos.count))
+            .navigationSubtitleOnMacOS(settings.format("photos.count", visiblePhotos.count))
             .searchable(
                 text: $searchText,
                 placement: .toolbar,
@@ -71,7 +72,7 @@ struct ContentView: View {
                         Button(action: previewSelectedPhoto) {
                             Label(settings.text("action.quickLook"), systemImage: "eye")
                         }
-                        .help(settings.text("action.quickLookSelected"))
+                        .helpOnMacOS(settings.text("action.quickLookSelected"))
                     }
 
                     if !selectedPhotos.isEmpty {
@@ -80,7 +81,7 @@ struct ContentView: View {
                         } label: {
                             Label(settings.text("action.delete"), systemImage: "trash")
                         }
-                        .help(settings.text("action.deleteSelected"))
+                        .helpOnMacOS(settings.text("action.deleteSelected"))
                     }
 
                     Button {
@@ -88,17 +89,30 @@ struct ContentView: View {
                     } label: {
                         Label(settings.text("action.import"), systemImage: "plus")
                     }
-                    .help(settings.text("action.importHelp"))
+                    .helpOnMacOS(settings.text("action.importHelp"))
+
+                    #if os(iOS)
+                    Button {
+                        isShowingSettings = true
+                    } label: {
+                        Label(settings.text("settings.title"), systemImage: "gearshape")
+                    }
+                    #endif
                 }
             }
         }
-        .frame(minWidth: 760, minHeight: 480)
+        .minFrameForDesktop(minWidth: 760, minHeight: 480)
         .fileImporter(
             isPresented: $isImporting,
             allowedContentTypes: [.image],
             allowsMultipleSelection: true,
             onCompletion: importPhotos
         )
+        .sheet(isPresented: $isShowingSettings) {
+            SettingsSheet()
+                .environmentObject(library)
+                .environmentObject(settings)
+        }
         .sheet(item: $previewedPhoto) { photo in
             PhotoDetailView(photo: photo)
                 .environmentObject(library)
@@ -153,4 +167,25 @@ struct ContentView: View {
     ContentView()
         .environmentObject(PhotoLibrary())
         .environmentObject(AppSettings())
+}
+
+/// iOS 上以 sheet 呈现设置页；macOS 使用系统原生的设置窗口。
+private struct SettingsSheet: View {
+    @EnvironmentObject private var library: PhotoLibrary
+    @EnvironmentObject private var settings: AppSettings
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            SettingsView()
+                .navigationTitle(settings.text("settings.title"))
+                .toolbar {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button(settings.text("action.ok")) { dismiss() }
+                    }
+                }
+        }
+        .environmentObject(library)
+        .environmentObject(settings)
+    }
 }

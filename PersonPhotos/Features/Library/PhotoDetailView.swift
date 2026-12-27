@@ -1,5 +1,4 @@
 import SwiftUI
-import AppKit
 
 /// 在独立预览窗口中展示照片原图和常用操作。
 struct PhotoDetailView: View {
@@ -17,10 +16,10 @@ struct PhotoDetailView: View {
     var body: some View {
         VStack(spacing: 0) {
             ZStack {
-                Color(nsColor: .underPageBackgroundColor)
+                Color.appCanvasBackground
 
-                if let image = NSImage(contentsOf: library.fileURL(for: currentPhoto)) {
-                    Image(nsImage: image)
+                if let image = loadPlatformImage(from: library.fileURL(for: currentPhoto)) {
+                    Image(platformImage: image)
                         .resizable()
                         .scaledToFit()
                         .padding(24)

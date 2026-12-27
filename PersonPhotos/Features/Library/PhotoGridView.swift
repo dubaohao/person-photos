@@ -1,5 +1,7 @@
 import SwiftUI
+#if os(macOS)
 import AppKit
+#endif
 
 /// 以自适应网格展示照片并处理多选、收藏与快速查看。
 struct PhotoGridView: View {
@@ -60,7 +62,7 @@ struct PhotoGridView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color(nsColor: .windowBackgroundColor))
+        .background(Color.appWindowBackground)
     }
 
     @ViewBuilder
@@ -86,9 +88,9 @@ struct PhotoGridView: View {
         }
     }
 
-    /// 支持普通单选和按住 Command 键的多选操作。
+    /// 支持普通单选和按住 Command 键的多选操作（iOS 无修饰键，按单选处理）。
     private func select(_ photo: PhotoItem) {
-        if NSEvent.modifierFlags.contains(.command) {
+        if isMultiSelectModifierPressed {
             if selectedPhotos.contains(photo.id) {
                 selectedPhotos.remove(photo.id)
             } else {
@@ -97,6 +99,15 @@ struct PhotoGridView: View {
         } else {
             selectedPhotos = [photo.id]
         }
+    }
+
+    /// 当前是否按住多选修饰键。
+    private var isMultiSelectModifierPressed: Bool {
+#if os(macOS)
+        NSEvent.modifierFlags.contains(.command)
+#else
+        false
+#endif
     }
 }
 
@@ -113,11 +124,11 @@ private struct PhotoCell: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 9) {
             RoundedRectangle(cornerRadius: 9)
-                .fill(Color(nsColor: .controlBackgroundColor))
+                .fill(Color.appControlBackground)
                 .aspectRatio(4 / 3, contentMode: .fit)
                 .overlay {
-                    if let image = NSImage(contentsOf: imageURL) {
-                        Image(nsImage: image)
+                    if let image = loadPlatformImage(from: imageURL) {
+                        Image(platformImage: image)
                             .resizable()
                             .scaledToFill()
                     } else {

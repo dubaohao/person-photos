@@ -1,5 +1,4 @@
 import SwiftUI
-import AppKit
 
 /// 提供语言、外观、网格和本地照片库设置。
 struct SettingsView: View {
@@ -95,7 +94,7 @@ struct SettingsView: View {
 
     /// 在访达中打开应用专属的照片库目录。
     private func showLibraryInFinder() {
-        NSWorkspace.shared.open(library.location)
+        revealLibraryDirectory(library.location)
     }
 }
 
