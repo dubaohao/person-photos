@@ -6,6 +6,12 @@ import Network
 final class LANTransferClient {
     private let encoder = JSONEncoder()
     private let decoder = JSONDecoder()
+    private nonisolated let activeConnection = ConnectionBox()
+
+    /// 主动中断当前进行中的请求，避免网络挂起时无法取消发送。
+    func cancelActiveRequest() {
+        activeConnection.take()?.cancel()
+    }
 
     /// 读取对方设备信息，用于发送前确认连接可用。
     func deviceInfo(from peer: LANPeer) async throws -> LANDeviceInfo {
@@ -80,6 +86,7 @@ final class LANTransferClient {
             func finish(_ result: Result<(Int, Data), Error>) {
                 guard !didFinish else { return }
                 didFinish = true
+                activeConnection.clearIfSame(connection)
                 connection.cancel()
                 continuation.resume(with: result)
             }
@@ -163,11 +170,34 @@ final class LANTransferClient {
                     }
                 }
             }
+            activeConnection.set(connection)
             connection.start(queue: .global(qos: .userInitiated))
-
-            DispatchQueue.main.asyncAfter(deadline: .now() + 60) {
-                finish(.failure(LANTransferError.unreachable))
-            }
         }
+    }
+}
+
+/// 线程安全地保存当前请求连接，供取消发送时主动中断。
+private final class ConnectionBox {
+    private let lock = NSLock()
+    private var current: NWConnection?
+
+    func set(_ connection: NWConnection) {
+        lock.lock()
+        current = connection
+        lock.unlock()
+    }
+
+    func clearIfSame(_ connection: NWConnection) {
+        lock.lock()
+        if current === connection { current = nil }
+        lock.unlock()
+    }
+
+    func take() -> NWConnection? {
+        lock.lock()
+        let value = current
+        current = nil
+        lock.unlock()
+        return value
     }
 }

@@ -269,7 +269,8 @@ private final class LANHTTPConnection {
                 close()
                 return
             }
-            guard parsed.contentLength <= LANTransferProtocol.maxBodyBytes else {
+            let isPhotoUpload = parsed.method == "POST" && parsed.path == "/photo"
+            guard isPhotoUpload || parsed.contentLength <= LANTransferProtocol.maxControlBodyBytes else {
                 LANHTTPResponder(connection: connection).sendStatus(413, error: "too_large")
                 close()
                 return

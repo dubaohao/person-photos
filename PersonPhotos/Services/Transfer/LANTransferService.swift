@@ -61,6 +61,7 @@ final class LANTransferService: ObservableObject {
         incomingTransfer = nil
         receiptProgress = nil
         cancelSendRequested = true
+        client.cancelActiveRequest()
         sendProgress = nil
     }
 
@@ -158,6 +159,7 @@ final class LANTransferService: ObservableObject {
     /// 取消正在进行的发送。
     func cancelSend() {
         cancelSendRequested = true
+        client.cancelActiveRequest()
     }
 
     /// 向指定设备发送选中的照片。

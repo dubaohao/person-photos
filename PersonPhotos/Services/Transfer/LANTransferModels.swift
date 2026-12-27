@@ -6,7 +6,8 @@ enum LANTransferProtocol {
     static let serviceType = "_personphotos._tcp."
     static let serviceDomain = "local."
     static let deviceIDKey = "deviceID"
-    static let maxBodyBytes = 512 * 1024 * 1024
+    /// /photo 请求边收边落盘，不设体积上限；仅限制 JSON 控制请求避免异常内存占用。
+    static let maxControlBodyBytes = 16 * 1024 * 1024
 }
 
 /// 局域网内一台运行本应用的设备信息。
