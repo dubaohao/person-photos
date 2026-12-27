@@ -11,12 +11,33 @@ struct ContentView: View {
     @State private var previewedPhoto: PhotoItem?
     @State private var searchText = ""
     @State private var isImporting = false
+#if os(iOS)
+    @State private var isShowingImportOptions = false
+    @State private var isShowingPhotosPicker = false
+#endif
     @State private var isConfirmingDeletion = false
-    @State private var isShowingSettings = false
     @State private var isSelectionMode = false
+#if os(iOS)
+    @State private var iosTab: IOSTab = .library
+#endif
+    @State private var isCreatingAlbum = false
+    @State private var newAlbumName = ""
+    @State private var albumToRename: Album?
+    @State private var isRenamingAlbum = false
+    @State private var renameAlbumName = ""
+    @State private var albumToDelete: Album?
+    @State private var isReorderingSidebar = false
+#if os(macOS)
+    @State private var isDropTargeted = false
+#endif
 
     private var selectedFilter: PhotoFilter? {
         if case .filter(let filter) = selectedSection { return filter }
+        return nil
+    }
+
+    private var selectedAlbumID: Album.ID? {
+        if case .album(let id) = selectedSection { return id }
         return nil
     }
 
@@ -24,15 +45,36 @@ struct ContentView: View {
         library.photos.filter { selectedPhotos.contains($0.id) }
     }
 
-    private var visiblePhotos: [PhotoItem] {
-        let filter = selectedFilter ?? .allMedia
-        let filtered = library.photos.filter { photo in
-            switch filter {
-            case .allMedia: break
-            case .photos: if photo.isVideo { return false }
-            case .videos: if !photo.isVideo { return false }
-            }
+    private var albumsAvailableToAdd: [Album] {
+        guard !selectedPhotos.isEmpty else { return [] }
+        return library.albums.filter { !selectedPhotos.isSubset(of: $0.photoIDs) }
+    }
 
+    private var albumsAvailableToRemove: [Album] {
+        guard !selectedPhotos.isEmpty else { return [] }
+        return library.albums.filter { !selectedPhotos.isDisjoint(with: $0.photoIDs) }
+    }
+
+    private var visiblePhotos: [PhotoItem] {
+        let candidates: [PhotoItem]
+        switch selectedSection {
+        case .filter(.allMedia), .none:
+            candidates = library.photos
+        case .filter(.photos):
+            candidates = library.photos.filter { !$0.isVideo }
+        case .filter(.videos):
+            candidates = library.photos.filter(\.isVideo)
+        case .uncategorized:
+            let ids = library.uncategorizedPhotoIDs
+            candidates = library.photos.filter { ids.contains($0.id) }
+        case .album(let id):
+            let ids = library.albums.first(where: { $0.id == id })?.photoIDs ?? []
+            candidates = library.photos.filter { ids.contains($0.id) }
+        case .lanTransfer:
+            candidates = []
+        }
+
+        let filtered = candidates.filter { photo in
             if !searchText.isEmpty,
                !photo.originalFileName.localizedCaseInsensitiveContains(searchText) {
                 return false
@@ -71,7 +113,36 @@ struct ContentView: View {
     }
 
     private var navigationTitle: String {
-        settings.text((selectedFilter ?? .allMedia).localizationKey)
+        switch selectedSection {
+        case .filter(let filter):
+            return settings.text(filter.localizationKey)
+        case .uncategorized:
+            return settings.text("album.uncategorized")
+        case .album(let id):
+            return library.albums.first(where: { $0.id == id })?.name ?? settings.text("sidebar.myAlbums")
+        case .lanTransfer:
+            return settings.text("transfer.title")
+        case .none:
+            return settings.text("filter.allMedia")
+        }
+    }
+
+    private var emptyStateKind: PhotoGridEmptyState {
+        if selectedSection == .uncategorized { return .uncategorized }
+        if selectedAlbumID != nil { return .album }
+        if selectedFilter == .videos { return .videos }
+        return .library
+    }
+
+    private func sidebarCount(for selection: SidebarSelection) -> Int {
+        switch selection {
+        case .filter(.allMedia): library.photos.count
+        case .filter(.photos): library.photos.filter { !$0.isVideo }.count
+        case .filter(.videos): library.photos.filter(\.isVideo).count
+        case .uncategorized: library.uncategorizedPhotoIDs.count
+        case .album(let id): library.albums.first(where: { $0.id == id })?.photoIDs.count ?? 0
+        case .lanTransfer: 0
+        }
     }
 
     private var isShowingError: Binding<Bool> {
@@ -108,54 +179,51 @@ struct ContentView: View {
         )
     }
 
+    private var isConfirmingAlbumDeletion: Binding<Bool> {
+        Binding(
+            get: { albumToDelete != nil },
+            set: { isPresented in
+                if !isPresented { albumToDelete = nil }
+            }
+        )
+    }
+
     /// 构建应用主界面并连接导入、预览与删除流程。
     var body: some View {
-        NavigationSplitView {
-            List(selection: $selectedSection) {
-                Section {
-                    ForEach(settings.sidebarOrder) { filter in
-                        Label(settings.text(filter.localizationKey), systemImage: filter.systemImage)
-                            .tag(SidebarSelection.filter(filter))
-                    }
-                    .onMove { source, destination in
-                        settings.moveSidebarFilter(from: source, to: destination)
-                    }
-                } header: {
-                    Text(settings.text("sidebar.albums"))
-                }
-
-                Section {
-                    Label(settings.text("transfer.title"), systemImage: "dot.radiowaves.left.and.right")
-                        .tag(SidebarSelection.lanTransfer)
-                } header: {
-                    Text(settings.text("sidebar.tools"))
-                }
+        platformRoot
+            .minFrameForDesktop(minWidth: 760, minHeight: 480)
+            #if os(macOS)
+            .onDrop(of: [.fileURL, .image, .movie, .video], isTargeted: $isDropTargeted) { providers in
+                Task { await library.importDroppedItems(providers) }
+                return true
             }
-            .listStyle(.sidebar)
-            .navigationSplitViewColumnWidth(min: 180, ideal: 210, max: 260)
-            #if os(iOS)
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    EditButton()
+            .overlay {
+                if isDropTargeted {
+                    ZStack {
+                        Color.accentColor.opacity(0.08)
+                        RoundedRectangle(cornerRadius: 14)
+                            .stroke(Color.accentColor, style: StrokeStyle(lineWidth: 2, dash: [8, 6]))
+                            .padding(12)
+                        VStack(spacing: 8) {
+                            Image(systemName: "square.and.arrow.down.on.square")
+                                .font(.system(size: 32))
+                            Text(settings.text("drop.importHint"))
+                                .font(.headline)
+                        }
+                        .foregroundStyle(Color.accentColor)
+                        .padding(24)
+                        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16))
+                    }
+                    .allowsHitTesting(false)
                 }
             }
             #endif
-        } detail: {
-            transferDetail
-        }
-        .minFrameForDesktop(minWidth: 760, minHeight: 480)
         .fileImporter(
             isPresented: $isImporting,
             allowedContentTypes: [.image, .movie],
             allowsMultipleSelection: true,
             onCompletion: importPhotos
         )
-        .sheet(isPresented: $isShowingSettings) {
-            SettingsSheet()
-                .environmentObject(library)
-                .environmentObject(settings)
-                .environmentObject(transfer)
-        }
         .sheet(isPresented: isShowingIncomingTransfer) {
             LANIncomingTransferSheet()
                 .environmentObject(transfer)
@@ -166,6 +234,16 @@ struct ContentView: View {
                 .environmentObject(library)
                 .environmentObject(settings)
         }
+        #if os(iOS)
+        .sheet(isPresented: $isShowingPhotosPicker) {
+            SystemPhotosPicker { importSystemPhotos($0) }
+        }
+        .confirmationDialog(settings.text("action.import"), isPresented: $isShowingImportOptions, titleVisibility: .visible) {
+            Button(settings.text("import.fromPhotos")) { isShowingPhotosPicker = true }
+            Button(settings.text("import.fromFiles")) { isImporting = true }
+            Button(settings.text("action.cancel"), role: .cancel) {}
+        }
+        #endif
         .overlay(alignment: .bottom) {
             if selectedSection != .lanTransfer {
                 VStack(spacing: 10) {
@@ -183,6 +261,9 @@ struct ContentView: View {
                     }
                 }
                 .padding()
+                #if os(iOS)
+                .padding(.bottom, 64)
+                #endif
             }
         }
         .alert(settings.text("delete.title"), isPresented: $isConfirmingDeletion) {
@@ -190,6 +271,22 @@ struct ContentView: View {
             Button(settings.text("action.delete"), role: .destructive, action: deleteSelectedPhotos)
         } message: {
             Text(settings.format("delete.message", selectedPhotos.count))
+        }
+        .alert(settings.text("album.create.title"), isPresented: $isCreatingAlbum) {
+            TextField(settings.text("album.namePlaceholder"), text: $newAlbumName)
+            Button(settings.text("action.cancel"), role: .cancel) { newAlbumName = "" }
+            Button(settings.text("action.create")) { commitCreateAlbum() }
+        }
+        .alert(settings.text("album.rename.title"), isPresented: $isRenamingAlbum) {
+            TextField(settings.text("album.namePlaceholder"), text: $renameAlbumName)
+            Button(settings.text("action.cancel"), role: .cancel) { albumToRename = nil }
+            Button(settings.text("action.save")) { commitRenameAlbum() }
+        }
+        .alert(settings.text("album.delete.title"), isPresented: isConfirmingAlbumDeletion) {
+            Button(settings.text("action.cancel"), role: .cancel) {}
+            Button(settings.text("album.delete"), role: .destructive) { commitDeleteAlbum() }
+        } message: {
+            Text(settings.format("album.delete.message", albumToDelete?.name ?? ""))
         }
         .alert(settings.text("error.title"), isPresented: isShowingError) {
             Button(settings.text("action.ok")) {
@@ -207,10 +304,8 @@ struct ContentView: View {
         .onAppear {
             selectedSection = .filter(settings.defaultView)
         }
-        .onChange(of: selectedSection) { oldValue, newValue in
-            if case .filter = oldValue, case .filter = newValue {
-                selectedPhotos.removeAll()
-            }
+        .onChange(of: selectedSection) { _, newValue in
+            selectedPhotos.removeAll()
             if case .lanTransfer = newValue { isSelectionMode = false }
         }
         .onChange(of: visiblePhotos.map(\.id)) { _, _ in
@@ -219,6 +314,213 @@ struct ContentView: View {
             if pruned != selectedPhotos { selectedPhotos = pruned }
         }
     }
+
+    @ViewBuilder
+    private var platformRoot: some View {
+        #if os(macOS)
+        macOSRoot
+        #else
+        iOSRoot
+        #endif
+    }
+
+    #if os(macOS)
+    private var macOSRoot: some View {
+        NavigationSplitView {
+            List(selection: isReorderingSidebar ? nil : $selectedSection) {
+                Section {
+                    ForEach(settings.sidebarOrder) { filter in
+                        Label(settings.text(filter.localizationKey), systemImage: filter.systemImage)
+                            .badge(sidebarCount(for: .filter(filter)))
+                            .tag(SidebarSelection.filter(filter))
+                    }
+                    .onMove(perform: isReorderingSidebar ? { source, destination in
+                        settings.moveSidebarFilter(from: source, to: destination)
+                    } : nil)
+                } header: {
+                    Text(settings.text("sidebar.albums"))
+                }
+
+                Section {
+                    Label(settings.text("album.uncategorized"), systemImage: "tray")
+                        .badge(library.uncategorizedPhotoIDs.count)
+                        .tag(SidebarSelection.uncategorized)
+
+                    ForEach(library.albums) { album in
+                        Label(album.name, systemImage: "folder")
+                            .badge(album.photoIDs.count)
+                            .contextMenu {
+                                Button(settings.text("album.rename")) { startRenameAlbum(album) }
+                                Button(settings.text("album.delete"), role: .destructive) {
+                                    albumToDelete = album
+                                }
+                            }
+                            .tag(SidebarSelection.album(album.id))
+                    }
+                    .onMove(perform: isReorderingSidebar ? { source, destination in
+                        library.moveAlbum(from: source, to: destination)
+                    } : nil)
+                } header: {
+                    HStack {
+                        Text(settings.text("sidebar.myAlbums"))
+                        Spacer()
+                        Button { startCreateAlbum() } label: {
+                            Image(systemName: "plus")
+                        }
+                        .buttonStyle(.plain)
+                        .helpOnMacOS(settings.text("album.create.title"))
+                    }
+                }
+
+                Section {
+                    Label(settings.text("transfer.title"), systemImage: "dot.radiowaves.left.and.right")
+                        .tag(SidebarSelection.lanTransfer)
+                } header: {
+                    Text(settings.text("sidebar.tools"))
+                }
+            }
+            .listStyle(.sidebar)
+            .navigationSplitViewColumnWidth(min: 180, ideal: 210, max: 260)
+            .toolbar {
+                ToolbarItem(placement: .primaryAction) {
+                    Button(isReorderingSidebar ? settings.text("action.done") : settings.text("action.reorder")) {
+                        withAnimation { isReorderingSidebar.toggle() }
+                    }
+                }
+            }
+        } detail: {
+            transferDetail
+        }
+    }
+    #else
+    private var iOSRoot: some View {
+        TabView(selection: $iosTab) {
+            NavigationStack {
+                VStack(spacing: 0) {
+                    mediaTypePicker
+                    photoGridDetail
+                }
+            }
+            .tabItem {
+                Label(settings.text("tab.library"), systemImage: "square.grid.2x2")
+            }
+            .tag(IOSTab.library)
+
+            NavigationStack {
+                iOSAlbumsPage
+            }
+            .tabItem {
+                Label(settings.text("tab.albums"), systemImage: "folder")
+            }
+            .tag(IOSTab.albums)
+
+            NavigationStack {
+                LANTransferView()
+                    .environmentObject(transfer)
+                    .environmentObject(settings)
+                    .navigationTitle(settings.text("transfer.title"))
+            }
+            .tabItem {
+                Label(settings.text("transfer.title"), systemImage: "dot.radiowaves.left.and.right")
+            }
+            .tag(IOSTab.transfer)
+
+            NavigationStack {
+                SettingsView()
+                    .environmentObject(library)
+                    .environmentObject(settings)
+                    .environmentObject(transfer)
+                    .navigationTitle(settings.text("settings.title"))
+            }
+            .tabItem {
+                Label(settings.text("settings.title"), systemImage: "gearshape")
+            }
+            .tag(IOSTab.settings)
+        }
+        .onChange(of: iosTab) { _, tab in syncIOSSelection(for: tab) }
+    }
+
+    private var mediaTypePicker: some View {
+        Picker("", selection: Binding(
+            get: { selectedFilter ?? .allMedia },
+            set: { selectedSection = .filter($0) }
+        )) {
+            ForEach(PhotoFilter.allCases) { filter in
+                Text(settings.text(filter.localizationKey)).tag(filter)
+            }
+        }
+        .pickerStyle(.segmented)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .background(Color.appWindowBackground)
+    }
+
+    private var iOSAlbumsPage: some View {
+        List {
+            Section {
+                NavigationLink(value: SidebarSelection.uncategorized) {
+                    Label(settings.text("album.uncategorized"), systemImage: "tray")
+                        .badge(library.uncategorizedPhotoIDs.count)
+                }
+                ForEach(library.albums) { album in
+                    NavigationLink(value: SidebarSelection.album(album.id)) {
+                        Label(album.name, systemImage: "folder")
+                            .badge(album.photoIDs.count)
+                    }
+                    .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                        Button(role: .destructive) { albumToDelete = album } label: {
+                            Label(settings.text("album.delete"), systemImage: "trash")
+                        }
+                        Button { startRenameAlbum(album) } label: {
+                            Label(settings.text("album.rename"), systemImage: "pencil")
+                        }
+                        .tint(Color.accentColor)
+                    }
+                }
+                .onMove { source, destination in
+                    library.moveAlbum(from: source, to: destination)
+                }
+            } header: {
+                HStack {
+                    Text(settings.text("sidebar.myAlbums"))
+                    Spacer()
+                    Button { startCreateAlbum() } label: {
+                        Image(systemName: "plus")
+                    }
+                }
+            }
+        }
+        .listStyle(.insetGrouped)
+        .navigationTitle(settings.text("tab.albums"))
+        .environment(\.editMode, .constant(isReorderingSidebar ? .active : .inactive))
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button(isReorderingSidebar ? settings.text("action.done") : settings.text("action.reorder")) {
+                    withAnimation { isReorderingSidebar.toggle() }
+                }
+            }
+        }
+        .navigationDestination(for: SidebarSelection.self) { target in
+            photoGridDetail
+                .onAppear { selectedSection = target }
+        }
+    }
+
+    private func syncIOSSelection(for tab: IOSTab) {
+        clearSelection()
+        isReorderingSidebar = false
+        switch tab {
+        case .library:
+            if selectedFilter == nil { selectedSection = .filter(settings.defaultView) }
+        case .albums:
+            if selectedFilter != nil || selectedSection == .lanTransfer { selectedSection = .uncategorized }
+        case .transfer:
+            selectedSection = .lanTransfer
+        case .settings:
+            break
+        }
+    }
+    #endif
 
     /// 根据侧边栏选择展示照片网格或局域网传输面板。
     @ViewBuilder
@@ -240,10 +542,14 @@ struct ContentView: View {
             previewedPhoto: $previewedPhoto,
             isSelectionMode: $isSelectionMode,
             hasActiveFilters: settings.hasActiveFilters,
-            isVideosView: selectedFilter == .videos,
+            emptyStateKind: emptyStateKind,
+            groupingMode: settings.groupingMode,
             hasSearchText: !searchText.isEmpty
         )
             .navigationTitle(navigationTitle)
+            #if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+            #endif
             .navigationSubtitleOnMacOS(settings.format("photos.count", visiblePhotos.count))
             .searchable(
                 text: $searchText,
@@ -267,9 +573,14 @@ struct ContentView: View {
                     Menu {
                         sortMenuContent
                     } label: {
-                        Label(settings.text("action.sort"), systemImage: "arrow.up.arrow.down")
+                        Label(
+                            settings.text("action.viewAndSort"),
+                            systemImage: settings.groupingMode == .none
+                                ? "arrow.up.arrow.down"
+                                : settings.groupingMode.systemImage
+                        )
                     }
-                    .helpOnMacOS(settings.text("action.sort"))
+                    .helpOnMacOS(settings.text("action.viewAndSort"))
 
                     if !visiblePhotos.isEmpty {
                         Menu {
@@ -283,12 +594,42 @@ struct ContentView: View {
                         .helpOnMacOS(settings.text("action.selection"))
                     }
 
+                    if !selectedPhotos.isEmpty {
+                        Menu {
+                            if !albumsAvailableToAdd.isEmpty {
+                                Section(settings.text("album.addTo")) {
+                                    ForEach(albumsAvailableToAdd) { album in
+                                        Button(album.name) {
+                                            library.addPhotos(selectedPhotos, toAlbumID: album.id)
+                                        }
+                                    }
+                                }
+                            }
+                            if !albumsAvailableToRemove.isEmpty {
+                                Section(settings.text("album.removeFrom")) {
+                                    ForEach(albumsAvailableToRemove) { album in
+                                        Button(album.name) {
+                                            library.removePhotos(selectedPhotos, fromAlbumID: album.id)
+                                        }
+                                    }
+                                }
+                            }
+                            Divider()
+                            Button(settings.text("album.createAndAdd")) { startCreateAlbum() }
+                        } label: {
+                            Label(settings.text("album.menu"), systemImage: "folder.badge.plus")
+                        }
+                        .helpOnMacOS(settings.text("album.addHelp"))
+                    }
+
+                    #if os(macOS)
                     if selectedPhotos.count == 1 && !isSelectionMode {
                         Button(action: previewSelectedPhoto) {
                             Label(settings.text("action.quickLook"), systemImage: "eye")
                         }
                         .helpOnMacOS(settings.text("action.quickLookSelected"))
                     }
+                    #endif
 
                     if !selectedPhotos.isEmpty {
                         Menu {
@@ -330,19 +671,15 @@ struct ContentView: View {
 
                     if !isSelectionMode {
                         Button {
+                            #if os(iOS)
+                            isShowingImportOptions = true
+                            #else
                             isImporting = true
+                            #endif
                         } label: {
                             Label(settings.text("action.import"), systemImage: "plus")
                         }
                         .helpOnMacOS(settings.text("action.importHelp"))
-
-                        #if os(iOS)
-                        Button {
-                            isShowingSettings = true
-                        } label: {
-                            Label(settings.text("settings.title"), systemImage: "gearshape")
-                        }
-                        #endif
                     }
                 }
             }
@@ -371,9 +708,15 @@ struct ContentView: View {
             .disabled(!settings.hasActiveFilters)
     }
 
-    /// 排序菜单：排序依据与升降序，设置会自动持久化。
+    /// 展示与排序菜单：分组方式、排序依据与升降序，设置会自动持久化。
     @ViewBuilder
     private var sortMenuContent: some View {
+        Picker(settings.text("grouping.title"), selection: $settings.groupingMode) {
+            ForEach(MediaGroupingMode.allCases) { mode in
+                Text(settings.text(mode.localizationKey)).tag(mode)
+            }
+        }
+        Divider()
         Picker(settings.text("sort.title"), selection: $settings.sortField) {
             ForEach(MediaSortField.allCases) { field in
                 Text(settings.text(field.localizationKey)).tag(field)
@@ -395,6 +738,20 @@ struct ContentView: View {
             library.errorMessage = settings.format("error.openPicker", error.localizedDescription)
         }
     }
+
+    #if os(iOS)
+    /// 处理苹果相册选择器返回的临时文件并清理缓存。
+    private func importSystemPhotos(_ result: Result<[URL], Error>) {
+        isShowingPhotosPicker = false
+        switch result {
+        case .success(let urls):
+            library.importPhotos(from: urls)
+            for url in urls { try? FileManager.default.removeItem(at: url) }
+        case .failure(let error):
+            library.errorMessage = settings.format("error.openPicker", error.localizedDescription)
+        }
+    }
+    #endif
 
     /// 全选当前筛选后的可见项目。
     private func selectAllVisible() {
@@ -427,6 +784,44 @@ struct ContentView: View {
               let photo = library.photos.first(where: { $0.id == selectedID }) else { return }
         previewedPhoto = photo
     }
+
+    // MARK: - 相簿管理
+
+    private func startCreateAlbum() {
+        newAlbumName = ""
+        isCreatingAlbum = true
+    }
+
+    private func commitCreateAlbum() {
+        guard let album = library.createAlbum(name: newAlbumName) else { return }
+        if !selectedPhotos.isEmpty {
+            library.addPhotos(selectedPhotos, toAlbumID: album.id)
+        }
+        selectedSection = .album(album.id)
+        clearSelection()
+        newAlbumName = ""
+    }
+
+    private func startRenameAlbum(_ album: Album) {
+        albumToRename = album
+        renameAlbumName = album.name
+        isRenamingAlbum = true
+    }
+
+    private func commitRenameAlbum() {
+        guard let album = albumToRename else { return }
+        library.renameAlbum(id: album.id, to: renameAlbumName)
+        albumToRename = nil
+    }
+
+    private func commitDeleteAlbum() {
+        guard let album = albumToDelete else { return }
+        if selectedSection == .album(album.id) {
+            selectedSection = .filter(.allMedia)
+        }
+        library.deleteAlbum(id: album.id)
+        albumToDelete = nil
+    }
 }
 
 #Preview {
@@ -436,10 +831,20 @@ struct ContentView: View {
         .environmentObject(LANTransferService(library: PhotoLibrary()))
 }
 
-/// 侧边栏可选项目：照片筛选或局域网传输面板。
+/// 侧边栏可选项目：资源分类、未分类、自建相簿或局域网传输面板。
 private enum SidebarSelection: Hashable {
     case filter(PhotoFilter)
+    case uncategorized
+    case album(Album.ID)
     case lanTransfer
+}
+
+/// 网格空状态所对应的上下文，用于给出更贴切的引导。
+enum PhotoGridEmptyState {
+    case library
+    case videos
+    case album
+    case uncategorized
 }
 
 /// 选中项目后在底部悬浮显示数量，并提供一键取消选中。
@@ -477,29 +882,17 @@ private struct SelectionFloatingBar: View {
                 .strokeBorder(Color.primary.opacity(0.08), lineWidth: 1)
         }
         .shadow(color: .black.opacity(0.12), radius: 10, y: 4)
-        .fixedSize()
+        .frame(maxWidth: 360)
+        .fixedSize(horizontal: false, vertical: true)
     }
 }
 
-/// iOS 上以 sheet 呈现设置页；macOS 使用系统原生的设置窗口。
-private struct SettingsSheet: View {
-    @EnvironmentObject private var library: PhotoLibrary
-    @EnvironmentObject private var settings: AppSettings
-    @EnvironmentObject private var transfer: LANTransferService
-    @Environment(\.dismiss) private var dismiss
-
-    var body: some View {
-        NavigationStack {
-            SettingsView()
-                .navigationTitle(settings.text("settings.title"))
-                .toolbar {
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button(settings.text("action.ok")) { dismiss() }
-                    }
-                }
-        }
-        .environmentObject(library)
-        .environmentObject(settings)
-        .environmentObject(transfer)
-    }
+#if os(iOS)
+/// iOS 底部标签页。
+private enum IOSTab: Hashable {
+    case library
+    case albums
+    case transfer
+    case settings
 }
+#endif

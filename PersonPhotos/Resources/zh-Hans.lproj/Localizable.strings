@@ -1,6 +1,9 @@
 "app.name" = "个人相簿";
 "sidebar.albums" = "相簿";
+"sidebar.myAlbums" = "我的相簿";
 "sidebar.tools" = "工具";
+"tab.library" = "图库";
+"tab.albums" = "相簿";
 "filter.allMedia" = "所有资源";
 "filter.photos" = "照片";
 "filter.videos" = "视频";
@@ -13,11 +16,16 @@
 "action.delete" = "删除";
 "action.deleteSelected" = "删除所选项目";
 "action.import" = "导入";
+"import.fromPhotos" = "从苹果相册导入";
+"import.fromFiles" = "从文件导入";
+"drop.importHint" = "松开即可导入照片或视频";
 "action.sendHelp" = "通过局域网发送给附近设备";
 "action.done" = "完成";
 "action.filter" = "筛选";
 "action.resetFilters" = "重置筛选";
 "action.sort" = "排序";
+"action.viewAndSort" = "展示与排序";
+"action.reorder" = "调整顺序";
 "action.selection" = "选择";
 "action.selectAll" = "全选";
 "action.clearSelection" = "取消选中";
@@ -29,6 +37,8 @@
 "action.favorite" = "收藏";
 "action.unfavorite" = "取消收藏";
 "action.refresh" = "刷新";
+"action.create" = "创建";
+"action.save" = "保存";
 
 "filter.date.title" = "时间范围";
 "filter.date.all" = "全部时间";
@@ -54,6 +64,12 @@
 "sort.ascending" = "升序";
 "sort.descending" = "降序";
 
+"grouping.title" = "分组展示";
+"grouping.none" = "全部平铺";
+"grouping.year" = "按年";
+"grouping.month" = "按月";
+"grouping.day" = "按日";
+
 "delete.title" = "删除所选项目？";
 "delete.message" = "将从个人相簿中删除 %ld 个项目，此操作无法撤销。";
 "error.title" = "操作未完成";
@@ -68,6 +84,25 @@
 "empty.library.description" = "点击工具栏中的“导入”，选择一张或多张照片或视频。";
 "empty.videos.title" = "还没有视频";
 "empty.videos.description" = "点击工具栏中的“导入”，选择一个或多个视频文件。";
+"empty.album.title" = "这个相簿还没有照片";
+"empty.album.description" = "选中照片后，使用工具栏的“相簿”菜单加入。";
+"empty.uncategorized.title" = "所有照片都已归类";
+"empty.uncategorized.description" = "新导入或局域网接收的照片会自动出现在这里。";
+
+"album.uncategorized" = "未分类";
+"album.create.title" = "新建相簿";
+"album.namePlaceholder" = "相簿名称";
+"album.createAndAdd" = "新建相簿并加入";
+"album.addHelp" = "将所选项目加入或移出相簿";
+"album.menu" = "相簿";
+"album.addTo" = "加入相簿";
+"album.removeFrom" = "移出相簿";
+"album.rename" = "重命名";
+"album.rename.title" = "重命名相簿";
+"album.delete" = "删除相簿";
+"album.delete.title" = "删除相簿？";
+"album.delete.message" = "将删除相簿“%@”，其中的照片仍保留在所有资源中。";
+"album.emptyHint" = "请先在侧边栏新建相簿";
 
 "accessibility.favorite" = "，已收藏";
 "accessibility.preview" = "双击可快速查看";
@@ -86,6 +121,7 @@
 "settings.libraryLocation" = "照片库位置";
 "settings.photoCount" = "项目数量";
 "settings.showInFinder" = "在访达中显示";
+"settings.copyPath" = "复制路径";
 
 "language.system" = "跟随系统";
 "language.zhHans" = "简体中文";

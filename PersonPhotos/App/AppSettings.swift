@@ -184,6 +184,27 @@ enum MediaSortOrder: String, CaseIterable, Identifiable {
     var localizationKey: String { "sort.\(rawValue)" }
 }
 
+/// 网格展示模式：平铺或按导入时间分组。
+enum MediaGroupingMode: String, CaseIterable, Identifiable {
+    case none
+    case year
+    case month
+    case day
+
+    var id: String { rawValue }
+
+    var localizationKey: String { "grouping.\(rawValue)" }
+
+    var systemImage: String {
+        switch self {
+        case .none: "square.grid.2x2"
+        case .year: "calendar"
+        case .month: "calendar.badge.clock"
+        case .day: "calendar.badge.today"
+        }
+    }
+}
+
 /// 保存并发布应用设置，使所有窗口即时响应变化。
 @MainActor
 final class AppSettings: ObservableObject {
@@ -231,6 +252,10 @@ final class AppSettings: ObservableObject {
         didSet { defaults.set(sortOrder.rawValue, forKey: "sortOrder") }
     }
 
+    @Published var groupingMode: MediaGroupingMode {
+        didSet { defaults.set(groupingMode.rawValue, forKey: "groupingMode") }
+    }
+
     /// 当前是否启用了任意筛选条件。
     var hasActiveFilters: Bool {
         dateRange != .all || favoriteFilter != .all || sizeRange != .all
@@ -252,6 +277,7 @@ final class AppSettings: ObservableObject {
         sizeRange = MediaSizeRange(rawValue: defaults.string(forKey: "filterSizeRange") ?? "") ?? .all
         sortField = MediaSortField(rawValue: defaults.string(forKey: "sortField") ?? "") ?? .importedAt
         sortOrder = MediaSortOrder(rawValue: defaults.string(forKey: "sortOrder") ?? "") ?? .descending
+        groupingMode = MediaGroupingMode(rawValue: defaults.string(forKey: "groupingMode") ?? "") ?? .none
     }
 
     /// 清除全部筛选条件，保留排序方式。

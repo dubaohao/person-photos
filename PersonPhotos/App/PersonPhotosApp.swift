@@ -37,7 +37,7 @@ struct PersonPhotosApp: App {
             .task { transfer.start() }
     }
 
-    /// 设置界面；macOS 走独立的设置窗口，iOS 由主界面以 sheet 呈现。
+    /// 设置界面；macOS 走独立的设置窗口，iOS 由底部标签页呈现。
     private var settingsContent: some View {
         SettingsView()
             .environmentObject(library)

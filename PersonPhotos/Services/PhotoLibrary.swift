@@ -5,6 +5,7 @@ import UniformTypeIdentifiers
 @MainActor
 final class PhotoLibrary: ObservableObject {
     @Published private(set) var photos: [PhotoItem] = []
+    @Published private(set) var albums: [Album] = []
     @Published var errorMessage: String?
 
     private let fileManager = FileManager.default
@@ -22,12 +23,23 @@ final class PhotoLibrary: ObservableObject {
         libraryDirectory.appendingPathComponent("photos.json", isDirectory: false)
     }
 
-    /// 创建本地照片库并读取已经保存的照片元数据。
+    private var albumsURL: URL {
+        libraryDirectory.appendingPathComponent("albums.json", isDirectory: false)
+    }
+
+    /// 尚未归入任何自建相簿的照片 ID；随导入与归类自动变化。
+    var uncategorizedPhotoIDs: Set<PhotoItem.ID> {
+        let categorized = albums.reduce(into: Set<PhotoItem.ID>()) { $0.formUnion($1.photoIDs) }
+        return Set(photos.map(\.id)).subtracting(categorized)
+    }
+
+    /// 创建本地照片库并读取已经保存的照片与相簿元数据。
     init() {
         let applicationSupport = fileManager.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         libraryDirectory = applicationSupport.appendingPathComponent("PersonPhotos", isDirectory: true)
         createLibraryDirectory()
         loadPhotos()
+        loadAlbums()
     }
 
     /// 返回某张照片在当前照片库中的本地文件地址。
@@ -126,6 +138,120 @@ final class PhotoLibrary: ObservableObject {
         return importedPhotos.count
     }
 
+    /// 直接从内存数据导入照片或视频，用于拖放中的图片数据。
+    func importPhotoData(_ items: [(data: Data, originalFileName: String)]) {
+        var importedPhotos: [PhotoItem] = []
+
+        for item in items {
+            let ext = (item.originalFileName as NSString).pathExtension
+            let storedFileName = ext.isEmpty
+                ? UUID().uuidString
+                : "\(UUID().uuidString).\(ext)"
+            let destination = photosDirectory.appendingPathComponent(storedFileName, isDirectory: false)
+
+            do {
+                try item.data.write(to: destination, options: .atomic)
+                importedPhotos.append(
+                    PhotoItem(
+                        id: UUID(),
+                        storedFileName: storedFileName,
+                        originalFileName: item.originalFileName,
+                        importedAt: Date(),
+                        isFavorite: false,
+                        isVideo: Self.isVideoFileName(item.originalFileName)
+                    )
+                )
+            } catch {
+                errorMessage = AppLocalization.format(
+                    "error.import",
+                    item.originalFileName,
+                    error.localizedDescription
+                )
+            }
+        }
+
+        guard !importedPhotos.isEmpty else { return }
+        photos.append(contentsOf: importedPhotos)
+        photos.sort { $0.importedAt > $1.importedAt }
+        sizeCache.removeAll()
+        savePhotos()
+    }
+
+    #if os(macOS)
+    /// 导入从「照片」App 或访达拖入的项目，支持文件地址与图片数据两种形式。
+    func importDroppedItems(_ providers: [NSItemProvider]) async {
+        var scopedURLs: [(url: URL, shouldStop: Bool)] = []
+        var dataItems: [(data: Data, originalFileName: String)] = []
+
+        for provider in providers {
+            if provider.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier),
+               let item = try? await provider.loadItem(forTypeIdentifier: UTType.fileURL.identifier),
+               let url = resolveDroppedURL(item),
+               isSupportedMediaURL(url) {
+                let shouldStop = url.startAccessingSecurityScopedResource()
+                scopedURLs.append((url, shouldStop))
+            } else if let type = provider.registeredTypeIdentifiers
+                .compactMap({ UTType($0) })
+                .first(where: { $0.conforms(to: .image) || $0.conforms(to: .movie) || $0.conforms(to: .video) }),
+               let data = try? await loadDroppedData(from: provider, typeIdentifier: type.identifier) {
+                let ext = type.preferredFilenameExtension ?? "jpg"
+                let baseName = (provider.suggestedName as NSString?)?.deletingPathExtension ?? "导入照片"
+                dataItems.append((data, "\(baseName).\(ext)"))
+            }
+        }
+
+        defer {
+            for entry in scopedURLs where entry.shouldStop {
+                entry.url.stopAccessingSecurityScopedResource()
+            }
+        }
+
+        if !scopedURLs.isEmpty {
+            importPhotos(from: scopedURLs.map(\.url))
+        }
+        if !dataItems.isEmpty {
+            importPhotoData(dataItems)
+        }
+    }
+
+    private func loadDroppedData(from provider: NSItemProvider, typeIdentifier: String) async throws -> Data {
+        try await withCheckedThrowingContinuation { continuation in
+            provider.loadDataRepresentation(forTypeIdentifier: typeIdentifier) { data, error in
+                if let error {
+                    continuation.resume(throwing: error)
+                } else if let data {
+                    continuation.resume(returning: data)
+                } else {
+                    continuation.resume(
+                        throwing: NSError(domain: "PersonPhotos", code: 2, userInfo: [
+                            NSLocalizedDescriptionKey: "Missing dropped data"
+                        ])
+                    )
+                }
+            }
+        }
+    }
+
+    private func resolveDroppedURL(_ item: Any?) -> URL? {
+        if let url = item as? URL { return url }
+        if let data = item as? Data {
+            var stale = false
+            return try? URL(
+                resolvingBookmarkData: data,
+                options: [.withSecurityScope],
+                relativeTo: nil,
+                bookmarkDataIsStale: &stale
+            )
+        }
+        return nil
+    }
+
+    private func isSupportedMediaURL(_ url: URL) -> Bool {
+        guard let type = UTType(filenameExtension: url.pathExtension) else { return true }
+        return type.conforms(to: .image) || type.conforms(to: .movie) || type.conforms(to: .video)
+    }
+    #endif
+
     /// 切换指定照片的收藏状态并立即持久化。
     func toggleFavorite(for photo: PhotoItem) {
         guard let index = photos.firstIndex(where: { $0.id == photo.id }) else { return }
@@ -156,6 +282,71 @@ final class PhotoLibrary: ObservableObject {
         photos.removeAll { deletedIDs.contains($0.id) }
         for id in deletedIDs { sizeCache.removeValue(forKey: id) }
         savePhotos()
+
+        if !deletedIDs.isEmpty {
+            albums = albums.map { album in
+                var updated = album
+                updated.photoIDs.subtract(deletedIDs)
+                return updated
+            }
+            saveAlbums()
+        }
+    }
+
+    // MARK: - 相簿管理
+
+    /// 新建自定义相簿；名称为空时返回 nil。
+    @discardableResult
+    func createAlbum(name: String) -> Album? {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return nil }
+        let album = Album(name: trimmed)
+        albums.append(album)
+        saveAlbums()
+        return album
+    }
+
+    /// 重命名指定相簿。
+    func renameAlbum(id: Album.ID, to name: String) {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, let index = albums.firstIndex(where: { $0.id == id }) else { return }
+        var updated = albums
+        updated[index].name = trimmed
+        albums = updated
+        saveAlbums()
+    }
+
+    /// 删除相簿定义，不删除其中的照片文件。
+    func deleteAlbum(id: Album.ID) {
+        guard albums.contains(where: { $0.id == id }) else { return }
+        albums.removeAll { $0.id == id }
+        saveAlbums()
+    }
+
+    /// 按拖动结果调整相簿在侧边栏中的顺序。
+    func moveAlbum(from source: IndexSet, to destination: Int) {
+        var updated = albums
+        updated.move(fromOffsets: source, toOffset: destination)
+        albums = updated
+        saveAlbums()
+    }
+
+    /// 将照片加入指定相簿，支持一张照片归属多个相簿。
+    func addPhotos(_ photoIDs: Set<PhotoItem.ID>, toAlbumID id: Album.ID) {
+        guard !photoIDs.isEmpty, let index = albums.firstIndex(where: { $0.id == id }) else { return }
+        var updated = albums
+        updated[index].photoIDs.formUnion(photoIDs)
+        albums = updated
+        saveAlbums()
+    }
+
+    /// 将照片从指定相簿移除，不影响照片本体或其他相簿。
+    func removePhotos(_ photoIDs: Set<PhotoItem.ID>, fromAlbumID id: Album.ID) {
+        guard !photoIDs.isEmpty, let index = albums.firstIndex(where: { $0.id == id }) else { return }
+        var updated = albums
+        updated[index].photoIDs.subtract(photoIDs)
+        albums = updated
+        saveAlbums()
     }
 
     /// 按文件扩展名判断是否为视频，用于照片与视频混合导入。
@@ -190,6 +381,23 @@ final class PhotoLibrary: ObservableObject {
         }
     }
 
+    /// 读取相簿清单，并清理其中已不存在的照片引用。
+    private func loadAlbums() {
+        guard fileManager.fileExists(atPath: albumsURL.path) else { return }
+        do {
+            let data = try Data(contentsOf: albumsURL)
+            let decoded = try JSONDecoder().decode([Album].self, from: data)
+            let existingIDs = Set(photos.map(\.id))
+            albums = decoded.map { album in
+                var cleaned = album
+                cleaned.photoIDs.formIntersection(existingIDs)
+                return cleaned
+            }
+        } catch {
+            errorMessage = AppLocalization.format("error.loadLibrary", error.localizedDescription)
+        }
+    }
+
     /// 使用原子写入保存当前照片元数据，避免中途写入损坏清单。
     private func savePhotos() {
         do {
@@ -197,6 +405,18 @@ final class PhotoLibrary: ObservableObject {
             encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
             let data = try encoder.encode(photos)
             try data.write(to: manifestURL, options: .atomic)
+        } catch {
+            errorMessage = AppLocalization.format("error.saveLibrary", error.localizedDescription)
+        }
+    }
+
+    /// 使用原子写入保存相簿清单。
+    private func saveAlbums() {
+        do {
+            let encoder = JSONEncoder()
+            encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+            let data = try encoder.encode(albums)
+            try data.write(to: albumsURL, options: .atomic)
         } catch {
             errorMessage = AppLocalization.format("error.saveLibrary", error.localizedDescription)
         }

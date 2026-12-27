@@ -10,7 +10,8 @@ struct PhotoGridView: View {
     @Binding var previewedPhoto: PhotoItem?
     @Binding var isSelectionMode: Bool
     let hasActiveFilters: Bool
-    let isVideosView: Bool
+    let emptyStateKind: PhotoGridEmptyState
+    let groupingMode: MediaGroupingMode
     let hasSearchText: Bool
 
     @EnvironmentObject private var library: PhotoLibrary
@@ -42,6 +43,15 @@ struct PhotoGridView: View {
         )
     }
 
+    #if os(iOS)
+    /// iPhone 采用三列紧贴的全屏网格，不留卡片间距与外边距。
+    private var columns: [GridItem] {
+        Array(repeating: GridItem(.flexible(), spacing: 2), count: 3)
+    }
+
+    private var gridSpacing: CGFloat { 2 }
+    private var gridPadding: CGFloat { 0 }
+    #else
     private var columns: [GridItem] {
         [
             GridItem(
@@ -51,6 +61,49 @@ struct PhotoGridView: View {
         ]
     }
 
+    private var gridSpacing: CGFloat { 24 }
+    private var gridPadding: CGFloat { 24 }
+    #endif
+
+    /// 按导入时间将照片归入年、月或日分组，分组顺序跟随当前排序方向。
+    private var groupedPhotos: [PhotoGroup] {
+        guard groupingMode != .none else { return [] }
+        let calendar = Calendar.current
+        var buckets: [Date: [PhotoItem]] = [:]
+        var keys: [Date] = []
+
+        for photo in photos {
+            let components = calendar.dateComponents([.year, .month, .day], from: photo.importedAt)
+            let keyComponents: DateComponents
+            switch groupingMode {
+            case .year: keyComponents = DateComponents(year: components.year)
+            case .month: keyComponents = DateComponents(year: components.year, month: components.month)
+            case .day: keyComponents = DateComponents(year: components.year, month: components.month, day: components.day)
+            case .none: continue
+            }
+            guard let key = calendar.date(from: keyComponents) else { continue }
+            if buckets[key] == nil { keys.append(key) }
+            buckets[key, default: []].append(photo)
+        }
+
+        let ascending = settings.sortOrder == .ascending
+        let locale = settings.language.locale
+        return keys.sorted { ascending ? $0 < $1 : $0 > $1 }.map { key in
+            let title: String
+            switch groupingMode {
+            case .year:
+                title = key.formatted(Date.FormatStyle().year().locale(locale))
+            case .month:
+                title = key.formatted(Date.FormatStyle().year().month(.wide).locale(locale))
+            case .day:
+                title = key.formatted(Date.FormatStyle().year().month(.wide).day().locale(locale))
+            case .none:
+                title = ""
+            }
+            return PhotoGroup(id: key, title: title, photos: buckets[key] ?? [])
+        }
+    }
+
     /// 根据照片数量展示空状态或可滚动照片网格。
     var body: some View {
         Group {
@@ -58,60 +111,23 @@ struct PhotoGridView: View {
                 emptyState
             } else {
                 ScrollView {
-                    LazyVGrid(columns: columns, spacing: 24) {
-                        ForEach(photos) { photo in
-                            Button {
-                                select(photo)
-                            } label: {
-                                PhotoCell(
-                                    photo: photo,
-                                    imageURL: library.fileURL(for: photo),
-                                    isSelected: selectedPhotos.contains(photo.id),
-                                    showsDate: settings.showPhotoDate
-                                )
+                    LazyVStack(alignment: .leading, spacing: groupSectionSpacing) {
+                        if groupingMode == .none {
+                            LazyVGrid(columns: columns, spacing: gridSpacing) {
+                                ForEach(photos) { photo in photoCell(photo) }
                             }
-                            .buttonStyle(.plain)
-                            .background(
-                                GeometryReader { proxy in
-                                    Color.clear.preference(
-                                        key: PhotoFrameKey.self,
-                                        value: [photo.id: proxy.frame(in: .named("photoGrid"))]
-                                    )
-                                }
-                            )
-                            .simultaneousGesture(
-                                TapGesture(count: 2).onEnded {
-                                    guard !isSelectionMode else { return }
-                                    selectedPhotos = [photo.id]
-                                    previewedPhoto = photo
-                                }
-                            )
-#if os(iOS)
-                            .simultaneousGesture(
-                                LongPressGesture(minimumDuration: 0.35).onEnded { _ in
-                                    isSelectionMode = true
-                                    select(photo)
-                                }
-                            )
-#endif
-                            .contextMenu {
-                                Button(settings.text("action.quickLook")) { previewedPhoto = photo }
-                                Button(settings.text(photo.isFavorite ? "action.unfavorite" : "action.favorite")) {
-                                    library.toggleFavorite(for: photo)
-                                }
-                                Menu(settings.text("transfer.send")) {
-                                    if transfer.peers.isEmpty {
-                                        Text(settings.text("transfer.noPeers"))
-                                    } else {
-                                        ForEach(transfer.peers) { peer in
-                                            Button(peer.name) { sendContextPhoto(photo, to: peer) }
-                                        }
+                        } else {
+                            ForEach(groupedPhotos) { group in
+                                VStack(alignment: .leading, spacing: gridSpacing) {
+                                    groupHeader(group)
+                                    LazyVGrid(columns: columns, spacing: gridSpacing) {
+                                        ForEach(group.photos) { photo in photoCell(photo) }
                                     }
                                 }
                             }
                         }
                     }
-                    .padding(24)
+                    .padding(gridPadding)
                 }
                 .coordinateSpace(name: "photoGrid")
                 .scrollDisabled(isSelectionMode)
@@ -166,6 +182,179 @@ struct PhotoGridView: View {
         }
     }
 
+    #if os(iOS)
+    private var groupSectionSpacing: CGFloat { 8 }
+
+    @ViewBuilder
+    private func groupHeader(_ group: PhotoGroup) -> some View {
+        HStack(spacing: 6) {
+            Text(group.title)
+                .font(.subheadline.weight(.semibold))
+            Text("\(group.photos.count)")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .monospacedDigit()
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 6)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.appWindowBackground)
+    }
+
+    /// 全屏方形缩略图单元格，隐藏文字与卡片边框，让照片铺满屏幕。
+    @ViewBuilder
+    private func photoCell(_ photo: PhotoItem) -> some View {
+        let isSelected = selectedPhotos.contains(photo.id)
+        Button {
+            select(photo)
+        } label: {
+            ZStack(alignment: .topTrailing) {
+                if let image = loadPlatformThumbnail(
+                    from: library.fileURL(for: photo),
+                    isVideo: photo.isVideo
+                ) {
+                    Image(platformImage: image)
+                        .resizable()
+                        .scaledToFill()
+                } else {
+                    Color.appControlBackground
+                    Image(systemName: photo.isVideo ? "film" : "photo")
+                        .font(.title)
+                        .foregroundStyle(.secondary)
+                }
+
+                if photo.isVideo {
+                    Image(systemName: "play.circle.fill")
+                        .font(.caption)
+                        .foregroundStyle(.white)
+                        .shadow(radius: 2)
+                        .padding(6)
+                }
+                if photo.isFavorite {
+                    Image(systemName: "heart.fill")
+                        .font(.caption)
+                        .foregroundStyle(.white)
+                        .shadow(radius: 2)
+                        .padding(6)
+                }
+                if isSelected {
+                    ZStack(alignment: .topTrailing) {
+                        Color.accentColor.opacity(0.28)
+                        Image(systemName: "checkmark.circle.fill")
+                            .font(.title3)
+                            .foregroundStyle(Color.accentColor)
+                            .shadow(radius: 2)
+                            .padding(6)
+                    }
+                }
+            }
+            .aspectRatio(1, contentMode: .fit)
+            .frame(maxWidth: .infinity)
+            .clipped()
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .background(cellFrameReader(for: photo))
+        .simultaneousGesture(
+            TapGesture(count: 2).onEnded {
+                guard !isSelectionMode else { return }
+                selectedPhotos = [photo.id]
+                previewedPhoto = photo
+            }
+        )
+        .simultaneousGesture(
+            LongPressGesture(minimumDuration: 0.35).onEnded { _ in
+                isSelectionMode = true
+                select(photo)
+            }
+        )
+        .contextMenu { photoContextMenu(photo) }
+    }
+    #else
+    private var groupSectionSpacing: CGFloat { 28 }
+
+    @ViewBuilder
+    private func groupHeader(_ group: PhotoGroup) -> some View {
+        HStack(spacing: 8) {
+            Text(group.title)
+                .font(.title3.weight(.semibold))
+            Text("\(group.photos.count)")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .monospacedDigit()
+        }
+        .padding(.horizontal, 4)
+    }
+
+    /// 构建单个照片单元格，平铺与分组模式共用。
+    @ViewBuilder
+    private func photoCell(_ photo: PhotoItem) -> some View {
+        Button {
+            select(photo)
+        } label: {
+            PhotoCell(
+                photo: photo,
+                imageURL: library.fileURL(for: photo),
+                isSelected: selectedPhotos.contains(photo.id),
+                showsDate: settings.showPhotoDate
+            )
+        }
+        .buttonStyle(.plain)
+        .background(cellFrameReader(for: photo))
+        .simultaneousGesture(
+            TapGesture(count: 2).onEnded {
+                guard !isSelectionMode else { return }
+                selectedPhotos = [photo.id]
+                previewedPhoto = photo
+            }
+        )
+        .contextMenu { photoContextMenu(photo) }
+    }
+    #endif
+
+    private func cellFrameReader(for photo: PhotoItem) -> some View {
+        GeometryReader { proxy in
+            Color.clear.preference(
+                key: PhotoFrameKey.self,
+                value: [photo.id: proxy.frame(in: .named("photoGrid"))]
+            )
+        }
+    }
+
+    /// 照片右键或长按菜单。
+    @ViewBuilder
+    private func photoContextMenu(_ photo: PhotoItem) -> some View {
+        Button(settings.text("action.quickLook")) { previewedPhoto = photo }
+        Button(settings.text(photo.isFavorite ? "action.unfavorite" : "action.favorite")) {
+            library.toggleFavorite(for: photo)
+        }
+        Menu(settings.text("album.addTo")) {
+            if library.albums.isEmpty {
+                Text(settings.text("album.emptyHint"))
+            } else {
+                ForEach(library.albums) { album in
+                    Button {
+                        addContextPhoto(photo, toAlbumID: album.id)
+                    } label: {
+                        Label(
+                            album.name,
+                            systemImage: album.photoIDs.contains(photo.id) ? "checkmark" : "folder"
+                        )
+                    }
+                }
+            }
+        }
+        Menu(settings.text("transfer.send")) {
+            if transfer.peers.isEmpty {
+                Text(settings.text("transfer.noPeers"))
+            } else {
+                ForEach(transfer.peers) { peer in
+                    Button(peer.name) { sendContextPhoto(photo, to: peer) }
+                }
+            }
+        }
+    }
+
     @ViewBuilder
     private var emptyState: some View {
         if hasSearchText {
@@ -182,17 +371,32 @@ struct PhotoGridView: View {
             } actions: {
                 Button(settings.text("action.resetFilters")) { settings.resetFilters() }
             }
-        } else if isVideosView {
-            ContentUnavailableView {
-                Label(settings.text("empty.videos.title"), systemImage: "video")
-            } description: {
-                Text(settings.text("empty.videos.description"))
-            }
         } else {
-            ContentUnavailableView {
-                Label(settings.text("empty.library.title"), systemImage: "photo.on.rectangle.angled")
-            } description: {
-                Text(settings.text("empty.library.description"))
+            switch emptyStateKind {
+            case .videos:
+                ContentUnavailableView {
+                    Label(settings.text("empty.videos.title"), systemImage: "video")
+                } description: {
+                    Text(settings.text("empty.videos.description"))
+                }
+            case .album:
+                ContentUnavailableView {
+                    Label(settings.text("empty.album.title"), systemImage: "folder")
+                } description: {
+                    Text(settings.text("empty.album.description"))
+                }
+            case .uncategorized:
+                ContentUnavailableView {
+                    Label(settings.text("empty.uncategorized.title"), systemImage: "checkmark.circle")
+                } description: {
+                    Text(settings.text("empty.uncategorized.description"))
+                }
+            case .library:
+                ContentUnavailableView {
+                    Label(settings.text("empty.library.title"), systemImage: "photo.on.rectangle.angled")
+                } description: {
+                    Text(settings.text("empty.library.description"))
+                }
             }
         }
     }
@@ -219,6 +423,14 @@ struct PhotoGridView: View {
         } else {
             selectedPhotos = [photo.id]
         }
+    }
+
+    /// 右键归类时，若照片属于多选集合则一并归类全部选中照片。
+    private func addContextPhoto(_ photo: PhotoItem, toAlbumID id: Album.ID) {
+        let ids: Set<PhotoItem.ID> = selectedPhotos.contains(photo.id) && selectedPhotos.count > 1
+            ? selectedPhotos
+            : [photo.id]
+        library.addPhotos(ids, toAlbumID: id)
     }
 
     /// 右键发送时，若照片属于多选集合则一并发送全部选中照片。
@@ -325,6 +537,13 @@ private struct PhotoCell: View {
         )
         .accessibilityHint(settings.text("accessibility.preview"))
     }
+}
+
+/// 按导入时间划分的照片分组。
+private struct PhotoGroup: Identifiable {
+    let id: Date
+    let title: String
+    let photos: [PhotoItem]
 }
 
 /// 收集每张照片卡片在网格坐标系中的矩形，用于拖动框选。

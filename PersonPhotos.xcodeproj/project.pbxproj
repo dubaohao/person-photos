@@ -23,6 +23,8 @@
 		A10000000000000000000123 /* LANTransferClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000033 /* LANTransferClient.swift */; };
 		A10000000000000000000124 /* LANTransferService.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000034 /* LANTransferService.swift */; };
 		A10000000000000000000125 /* LANTransferView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000035 /* LANTransferView.swift */; };
+		A10000000000000000000126 /* Album.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000037 /* Album.swift */; };
+		A10000000000000000000127 /* SystemPhotosPicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000038 /* SystemPhotosPicker.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -45,6 +47,8 @@
 		A10000000000000000000034 /* LANTransferService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LANTransferService.swift; sourceTree = "<group>"; };
 		A10000000000000000000035 /* LANTransferView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LANTransferView.swift; sourceTree = "<group>"; };
 		A10000000000000000000036 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		A10000000000000000000037 /* Album.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Album.swift; sourceTree = "<group>"; };
+		A10000000000000000000038 /* SystemPhotosPicker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SystemPhotosPicker.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -113,6 +117,7 @@
 				A10000000000000000000004 /* ContentView.swift */,
 				A10000000000000000000005 /* PhotoGridView.swift */,
 				A10000000000000000000006 /* PhotoDetailView.swift */,
+				A10000000000000000000038 /* SystemPhotosPicker.swift */,
 			);
 			path = Library;
 			sourceTree = "<group>";
@@ -137,6 +142,7 @@
 			isa = PBXGroup;
 			children = (
 				A10000000000000000000002 /* PhotoItem.swift */,
+				A10000000000000000000037 /* Album.swift */,
 			);
 			path = Models;
 			sourceTree = "<group>";
@@ -279,6 +285,8 @@
 				A10000000000000000000123 /* LANTransferClient.swift in Sources */,
 				A10000000000000000000124 /* LANTransferService.swift in Sources */,
 				A10000000000000000000125 /* LANTransferView.swift in Sources */,
+				A10000000000000000000126 /* Album.swift in Sources */,
+				A10000000000000000000127 /* SystemPhotosPicker.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

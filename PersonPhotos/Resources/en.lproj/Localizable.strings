@@ -1,6 +1,9 @@
 "app.name" = "Personal Album";
 "sidebar.albums" = "Albums";
+"sidebar.myAlbums" = "My Albums";
 "sidebar.tools" = "Tools";
+"tab.library" = "Library";
+"tab.albums" = "Albums";
 "filter.allMedia" = "All Media";
 "filter.photos" = "Photos";
 "filter.videos" = "Videos";
@@ -13,11 +16,16 @@
 "action.delete" = "Delete";
 "action.deleteSelected" = "Delete selected items";
 "action.import" = "Import";
+"import.fromPhotos" = "Import from Photos";
+"import.fromFiles" = "Import from Files";
+"drop.importHint" = "Drop to import photos or videos";
 "action.sendHelp" = "Send to nearby devices over LAN";
 "action.done" = "Done";
 "action.filter" = "Filter";
 "action.resetFilters" = "Reset Filters";
 "action.sort" = "Sort";
+"action.viewAndSort" = "View & Sort";
+"action.reorder" = "Reorder";
 "action.selection" = "Select";
 "action.selectAll" = "Select All";
 "action.clearSelection" = "Deselect";
@@ -29,6 +37,8 @@
 "action.favorite" = "Favorite";
 "action.unfavorite" = "Unfavorite";
 "action.refresh" = "Refresh";
+"action.create" = "Create";
+"action.save" = "Save";
 
 "filter.date.title" = "Date Range";
 "filter.date.all" = "Any Time";
@@ -54,6 +64,12 @@
 "sort.ascending" = "Ascending";
 "sort.descending" = "Descending";
 
+"grouping.title" = "Group By";
+"grouping.none" = "Flat Grid";
+"grouping.year" = "By Year";
+"grouping.month" = "By Month";
+"grouping.day" = "By Day";
+
 "delete.title" = "Delete Selected Items?";
 "delete.message" = "This will delete %ld items from Personal Album. This action cannot be undone.";
 "error.title" = "Action Not Completed";
@@ -68,6 +84,25 @@
 "empty.library.description" = "Click Import in the toolbar and choose one or more photos or videos.";
 "empty.videos.title" = "No Videos Yet";
 "empty.videos.description" = "Click Import in the toolbar and choose one or more video files.";
+"empty.album.title" = "This Album Is Empty";
+"empty.album.description" = "Select photos, then use the Albums menu in the toolbar to add them.";
+"empty.uncategorized.title" = "Everything Is Organized";
+"empty.uncategorized.description" = "Newly imported or received items appear here automatically.";
+
+"album.uncategorized" = "Uncategorized";
+"album.create.title" = "New Album";
+"album.namePlaceholder" = "Album name";
+"album.createAndAdd" = "New Album with Selection";
+"album.addHelp" = "Add selected items to or remove them from albums";
+"album.menu" = "Albums";
+"album.addTo" = "Add to Album";
+"album.removeFrom" = "Remove from Album";
+"album.rename" = "Rename";
+"album.rename.title" = "Rename Album";
+"album.delete" = "Delete Album";
+"album.delete.title" = "Delete Album?";
+"album.delete.message" = "The album “%@” will be deleted. Its photos remain in All Media.";
+"album.emptyHint" = "Create an album in the sidebar first";
 
 "accessibility.favorite" = ", Favorite";
 "accessibility.preview" = "Double-click to Quick Look";
@@ -86,6 +121,7 @@
 "settings.libraryLocation" = "Library location";
 "settings.photoCount" = "Item count";
 "settings.showInFinder" = "Show in Finder";
+"settings.copyPath" = "Copy Path";
 
 "language.system" = "System";
 "language.zhHans" = "简体中文";
