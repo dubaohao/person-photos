@@ -18,6 +18,11 @@
 		A10000000000000000000109 /* Localizable.strings in Resources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000020 /* Localizable.strings */; };
 		A10000000000000000000110 /* AppLocalization.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000009 /* AppLocalization.swift */; };
 		A10000000000000000000120 /* PlatformSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000030 /* PlatformSupport.swift */; };
+		A10000000000000000000121 /* LANTransferModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000031 /* LANTransferModels.swift */; };
+		A10000000000000000000122 /* LANTransferServer.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000032 /* LANTransferServer.swift */; };
+		A10000000000000000000123 /* LANTransferClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000033 /* LANTransferClient.swift */; };
+		A10000000000000000000124 /* LANTransferService.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000034 /* LANTransferService.swift */; };
+		A10000000000000000000125 /* LANTransferView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000035 /* LANTransferView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -34,6 +39,12 @@
 		A10000000000000000000011 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/Localizable.strings; sourceTree = "<group>"; };
 		A10000000000000000000012 /* zh-Hans */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hans"; path = "zh-Hans.lproj/Localizable.strings"; sourceTree = "<group>"; };
 		A10000000000000000000030 /* PlatformSupport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlatformSupport.swift; sourceTree = "<group>"; };
+		A10000000000000000000031 /* LANTransferModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LANTransferModels.swift; sourceTree = "<group>"; };
+		A10000000000000000000032 /* LANTransferServer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LANTransferServer.swift; sourceTree = "<group>"; };
+		A10000000000000000000033 /* LANTransferClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LANTransferClient.swift; sourceTree = "<group>"; };
+		A10000000000000000000034 /* LANTransferService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LANTransferService.swift; sourceTree = "<group>"; };
+		A10000000000000000000035 /* LANTransferView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LANTransferView.swift; sourceTree = "<group>"; };
+		A10000000000000000000036 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -64,6 +75,7 @@
 				A10000000000000000000316 /* Services */,
 				A10000000000000000000317 /* Shared */,
 				A10000000000000000000319 /* Resources */,
+				A10000000000000000000036 /* Info.plist */,
 			);
 			path = PersonPhotos;
 			sourceTree = "<group>";
@@ -90,6 +102,7 @@
 			children = (
 				A10000000000000000000312 /* Library */,
 				A10000000000000000000313 /* Settings */,
+				A10000000000000000000321 /* Transfer */,
 			);
 			path = Features;
 			sourceTree = "<group>";
@@ -132,8 +145,28 @@
 			isa = PBXGroup;
 			children = (
 				A10000000000000000000003 /* PhotoLibrary.swift */,
+				A10000000000000000000320 /* Transfer */,
 			);
 			path = Services;
+			sourceTree = "<group>";
+		};
+		A10000000000000000000320 /* Transfer */ = {
+			isa = PBXGroup;
+			children = (
+				A10000000000000000000031 /* LANTransferModels.swift */,
+				A10000000000000000000032 /* LANTransferServer.swift */,
+				A10000000000000000000033 /* LANTransferClient.swift */,
+				A10000000000000000000034 /* LANTransferService.swift */,
+			);
+			path = Transfer;
+			sourceTree = "<group>";
+		};
+		A10000000000000000000321 /* Transfer */ = {
+			isa = PBXGroup;
+			children = (
+				A10000000000000000000035 /* LANTransferView.swift */,
+			);
+			path = Transfer;
 			sourceTree = "<group>";
 		};
 		A10000000000000000000317 /* Shared */ = {
@@ -241,6 +274,11 @@
 				A10000000000000000000108 /* SettingsView.swift in Sources */,
 				A10000000000000000000110 /* AppLocalization.swift in Sources */,
 				A10000000000000000000120 /* PlatformSupport.swift in Sources */,
+				A10000000000000000000121 /* LANTransferModels.swift in Sources */,
+				A10000000000000000000122 /* LANTransferServer.swift in Sources */,
+				A10000000000000000000123 /* LANTransferClient.swift in Sources */,
+				A10000000000000000000124 /* LANTransferService.swift in Sources */,
+				A10000000000000000000125 /* LANTransferView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -382,12 +420,8 @@
 				DEAD_CODE_STRIPPING = YES;
 				DEVELOPMENT_TEAM = "";
 				ENABLE_HARDENED_RUNTIME = YES;
-				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_KEY_CFBundleDisplayName = "个人相簿";
-				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.photography";
-				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
-				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
-				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = PersonPhotos/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -412,12 +446,8 @@
 				DEAD_CODE_STRIPPING = YES;
 				DEVELOPMENT_TEAM = "";
 				ENABLE_HARDENED_RUNTIME = YES;
-				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_KEY_CFBundleDisplayName = "个人相簿";
-				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.photography";
-				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
-				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
-				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = PersonPhotos/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",

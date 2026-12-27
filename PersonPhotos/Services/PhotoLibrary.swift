@@ -73,6 +73,45 @@ final class PhotoLibrary: ObservableObject {
         savePhotos()
     }
 
+    /// 将局域网接收后暂存在照片库内的文件移入正式目录并登记元数据。
+    /// 返回实际导入的照片数量。
+    func importStagedPhotos(_ staged: [(fileURL: URL, originalFileName: String)]) -> Int {
+        var importedPhotos: [PhotoItem] = []
+
+        for entry in staged {
+            let ext = (entry.originalFileName as NSString).pathExtension
+            let storedFileName = ext.isEmpty
+                ? UUID().uuidString
+                : "\(UUID().uuidString).\(ext)"
+            let destination = photosDirectory.appendingPathComponent(storedFileName, isDirectory: false)
+
+            do {
+                try fileManager.moveItem(at: entry.fileURL, to: destination)
+                importedPhotos.append(
+                    PhotoItem(
+                        id: UUID(),
+                        storedFileName: storedFileName,
+                        originalFileName: entry.originalFileName,
+                        importedAt: Date(),
+                        isFavorite: false
+                    )
+                )
+            } catch {
+                errorMessage = AppLocalization.format(
+                    "error.import",
+                    entry.originalFileName,
+                    error.localizedDescription
+                )
+            }
+        }
+
+        guard !importedPhotos.isEmpty else { return 0 }
+        photos.append(contentsOf: importedPhotos)
+        photos.sort { $0.importedAt > $1.importedAt }
+        savePhotos()
+        return importedPhotos.count
+    }
+
     /// 切换指定照片的收藏状态并立即持久化。
     func toggleFavorite(for photo: PhotoItem) {
         guard let index = photos.firstIndex(where: { $0.id == photo.id }) else { return }

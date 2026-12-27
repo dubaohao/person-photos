@@ -1,9 +1,10 @@
 import SwiftUI
 
-/// 提供语言、外观、网格和本地照片库设置。
+/// 提供语言、外观、网格、照片库和局域网传输设置。
 struct SettingsView: View {
     @EnvironmentObject private var settings: AppSettings
     @EnvironmentObject private var library: PhotoLibrary
+    @EnvironmentObject private var transfer: LANTransferService
 
     /// 构建原生标签式设置窗口。
     var body: some View {
@@ -16,6 +17,11 @@ struct SettingsView: View {
             librarySettings
                 .tabItem {
                     Label(settings.text("settings.library"), systemImage: "photo.on.rectangle.angled")
+                }
+
+            lanSettings
+                .tabItem {
+                    Label(settings.text("transfer.title"), systemImage: "dot.radiowaves.left.and.right")
                 }
         }
         .frame(width: 540, height: 400)
@@ -92,6 +98,25 @@ struct SettingsView: View {
         .padding()
     }
 
+    /// 构建局域网传输开关和设备名称说明。
+    private var lanSettings: some View {
+        Form {
+            Section {
+                Toggle(settings.text("transfer.enable"), isOn: $transfer.isEnabled)
+                LabeledContent {
+                    Text(transfer.deviceInfo.name)
+                        .textSelection(.enabled)
+                } label: {
+                    Text(settings.text("transfer.deviceName"))
+                }
+            } footer: {
+                Text(settings.text("transfer.description"))
+            }
+        }
+        .formStyle(.grouped)
+        .padding()
+    }
+
     /// 在访达中打开应用专属的照片库目录。
     private func showLibraryInFinder() {
         revealLibraryDirectory(library.location)
@@ -102,4 +127,5 @@ struct SettingsView: View {
     SettingsView()
         .environmentObject(AppSettings())
         .environmentObject(PhotoLibrary())
+        .environmentObject(LANTransferService(library: PhotoLibrary()))
 }

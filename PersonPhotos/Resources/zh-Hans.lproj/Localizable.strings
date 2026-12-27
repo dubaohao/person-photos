@@ -1,5 +1,6 @@
 "app.name" = "个人相簿";
 "sidebar.albums" = "相簿";
+"sidebar.tools" = "工具";
 "filter.all" = "所有照片";
 "filter.favorites" = "收藏";
 "search.prompt" = "搜索照片";
@@ -10,6 +11,7 @@
 "action.delete" = "删除";
 "action.deleteSelected" = "删除所选照片";
 "action.import" = "导入照片";
+"action.sendHelp" = "通过局域网发送给附近设备";
 "action.importHelp" = "从 Mac 导入照片";
 "action.cancel" = "取消";
 "action.ok" = "好";
@@ -60,3 +62,44 @@
 "error.createLibrary" = "无法创建照片库：%@";
 "error.loadLibrary" = "无法读取照片库：%@";
 "error.saveLibrary" = "无法保存照片库：%@";
+
+"action.refresh" = "刷新";
+
+"transfer.title" = "局域网传输";
+"transfer.help" = "在局域网内发送或接收照片";
+"transfer.thisDevice" = "本机";
+"transfer.deviceName" = "设备名称";
+"transfer.enable" = "允许局域网传输";
+"transfer.status.online" = "已在局域网内可见";
+"transfer.status.offline" = "已暂停局域网传输";
+"transfer.description" = "连接同一 Wi-Fi 时，附近运行本应用的设备会自动出现。发送和接收均需对方确认。";
+"transfer.sendPhotos" = "发送照片";
+"transfer.selectedPhotos" = "已选照片";
+"transfer.noSelection" = "请先在相簿中选中要发送的照片。";
+"transfer.nearbyDevices" = "附近设备";
+"transfer.noPeers" = "暂未发现附近设备";
+"transfer.sendHint" = "在相簿中选中照片后，点击工具栏的“发送”选择附近设备。";
+"transfer.progress.title" = "传输状态";
+"transfer.progress.idle" = "当前没有进行中的传输";
+"transfer.device.status" = "已发现";
+"transfer.send" = "发送";
+"transfer.incoming.title" = "收到照片传输请求";
+"transfer.incoming.message" = "“%@” 想发送 %ld 张照片（%@），是否接收？";
+"transfer.accept" = "接收";
+"transfer.reject" = "拒绝";
+"transfer.sending" = "正在发送给 %@（%ld/%ld）";
+"transfer.receiving" = "正在接收来自 %@ 的照片（%ld/%ld）";
+"transfer.sent" = "已发送 %ld 张照片到 %@";
+"transfer.received" = "已接收 %ld 张来自 %@ 的照片";
+"transfer.sendCanceled" = "已取消发送";
+"transfer.receiveCanceled" = "对方已取消传输";
+
+"error.lan.unreachable" = "无法连接该设备，请确认双方处于同一局域网。";
+"error.lan.discovery" = "局域网设备搜索失败（错误码 %ld）。请检查本地网络权限、Wi-Fi 与防火墙设置。";
+"error.lan.rejected" = "对方拒绝了本次传输。";
+"error.lan.server" = "对方设备返回错误（%ld）：%@";
+"error.lan.invalidResponse" = "对方返回了无法识别的响应。";
+"error.lan.canceled" = "传输已取消。";
+"error.lan.directory" = "无法创建接收目录：%@";
+"error.lan.missingFile" = "找不到照片文件“%@”。";
+"error.lan.send" = "向“%@”发送失败：%@";

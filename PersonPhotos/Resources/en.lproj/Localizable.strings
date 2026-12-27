@@ -1,5 +1,6 @@
 "app.name" = "Personal Album";
 "sidebar.albums" = "Albums";
+"sidebar.tools" = "Tools";
 "filter.all" = "All Photos";
 "filter.favorites" = "Favorites";
 "search.prompt" = "Search Photos";
@@ -10,6 +11,7 @@
 "action.delete" = "Delete";
 "action.deleteSelected" = "Delete selected photos";
 "action.import" = "Import Photos";
+"action.sendHelp" = "Send to nearby devices over LAN";
 "action.importHelp" = "Import photos from your Mac";
 "action.cancel" = "Cancel";
 "action.ok" = "OK";
@@ -60,3 +62,44 @@
 "error.createLibrary" = "Cannot create the photo library: %@";
 "error.loadLibrary" = "Cannot read the photo library: %@";
 "error.saveLibrary" = "Cannot save the photo library: %@";
+
+"action.refresh" = "Refresh";
+
+"transfer.title" = "LAN Transfer";
+"transfer.help" = "Send or receive photos over your local network";
+"transfer.thisDevice" = "This Device";
+"transfer.deviceName" = "Device Name";
+"transfer.enable" = "Allow LAN Transfer";
+"transfer.status.online" = "Visible on local network";
+"transfer.status.offline" = "LAN transfer paused";
+"transfer.description" = "Nearby devices running this app appear automatically on the same Wi-Fi. Both sending and receiving require confirmation.";
+"transfer.sendPhotos" = "Send Photos";
+"transfer.selectedPhotos" = "Selected Photos";
+"transfer.noSelection" = "Select photos in the library first to send them.";
+"transfer.nearbyDevices" = "Nearby Devices";
+"transfer.noPeers" = "No nearby devices found";
+"transfer.sendHint" = "Select photos in the library, then choose Send in the toolbar to pick a nearby device.";
+"transfer.progress.title" = "Transfer Status";
+"transfer.progress.idle" = "No transfers in progress";
+"transfer.device.status" = "Discovered";
+"transfer.send" = "Send";
+"transfer.incoming.title" = "Incoming Photo Transfer";
+"transfer.incoming.message" = "“%@” wants to send %ld photos (%@). Accept?";
+"transfer.accept" = "Accept";
+"transfer.reject" = "Decline";
+"transfer.sending" = "Sending to %@ (%ld/%ld)";
+"transfer.receiving" = "Receiving from %@ (%ld/%ld)";
+"transfer.sent" = "Sent %ld photos to %@";
+"transfer.received" = "Received %ld photos from %@";
+"transfer.sendCanceled" = "Send canceled";
+"transfer.receiveCanceled" = "The sender canceled the transfer";
+
+"error.lan.unreachable" = "Cannot reach this device. Make sure both devices are on the same local network.";
+"error.lan.discovery" = "Could not search for devices on the local network (error %ld). Check Local Network permission, Wi-Fi, and firewall settings.";
+"error.lan.rejected" = "The other device declined the transfer.";
+"error.lan.server" = "The other device returned an error (%ld): %@";
+"error.lan.invalidResponse" = "The other device returned an unrecognized response.";
+"error.lan.canceled" = "Transfer canceled.";
+"error.lan.directory" = "Cannot create the receiving directory: %@";
+"error.lan.missingFile" = "Cannot find photo file “%@”.";
+"error.lan.send" = "Failed to send to “%@”: %@";

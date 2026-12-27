@@ -13,6 +13,7 @@ struct PhotoGridView: View {
 
     @EnvironmentObject private var library: PhotoLibrary
     @EnvironmentObject private var settings: AppSettings
+    @EnvironmentObject private var transfer: LANTransferService
 
     private var columns: [GridItem] {
         [
@@ -53,6 +54,15 @@ struct PhotoGridView: View {
                                 Button(settings.text("action.quickLook")) { previewedPhoto = photo }
                                 Button(settings.text(photo.isFavorite ? "action.unfavorite" : "action.favorite")) {
                                     library.toggleFavorite(for: photo)
+                                }
+                                Menu(settings.text("transfer.send")) {
+                                    if transfer.peers.isEmpty {
+                                        Text(settings.text("transfer.noPeers"))
+                                    } else {
+                                        ForEach(transfer.peers) { peer in
+                                            Button(peer.name) { sendContextPhoto(photo, to: peer) }
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -99,6 +109,14 @@ struct PhotoGridView: View {
         } else {
             selectedPhotos = [photo.id]
         }
+    }
+
+    /// 右键发送时，若照片属于多选集合则一并发送全部选中照片。
+    private func sendContextPhoto(_ photo: PhotoItem, to peer: LANPeer) {
+        let items = selectedPhotos.contains(photo.id) && selectedPhotos.count > 1
+            ? library.photos.filter { selectedPhotos.contains($0.id) }
+            : [photo]
+        transfer.send(photos: items, to: peer)
     }
 
     /// 当前是否按住多选修饰键。
