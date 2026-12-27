@@ -845,19 +845,15 @@ struct ContentView: View {
                         Menu {
                             if !albumsAvailableToAdd.isEmpty {
                                 Section(settings.text("album.addTo")) {
-                                    ForEach(albumsAvailableToAdd) { album in
-                                        Button(album.name) {
-                                            library.addPhotos(selectedPhotos, toAlbumID: album.id)
-                                        }
+                                    groupedAlbumMenuItems(albumsAvailableToAdd) { albumID in
+                                        library.addPhotos(selectedPhotos, toAlbumID: albumID)
                                     }
                                 }
                             }
                             if !albumsAvailableToRemove.isEmpty {
                                 Section(settings.text("album.removeFrom")) {
-                                    ForEach(albumsAvailableToRemove) { album in
-                                        Button(album.name) {
-                                            library.removePhotos(selectedPhotos, fromAlbumID: album.id)
-                                        }
+                                    groupedAlbumMenuItems(albumsAvailableToRemove) { albumID in
+                                        library.removePhotos(selectedPhotos, fromAlbumID: albumID)
                                     }
                                 }
                             }
@@ -943,6 +939,30 @@ struct ContentView: View {
                     }
                 }
             }
+    }
+
+    /// 与侧边栏一致的相簿层级菜单：未归组相簿在前，文件夹以子菜单呈现。
+    @ViewBuilder
+    private func groupedAlbumMenuItems(
+        _ albums: [Album],
+        action: @escaping (Album.ID) -> Void
+    ) -> some View {
+        let availableIDs = Set(albums.map(\.id))
+        ForEach(library.ungroupedAlbums.filter { availableIDs.contains($0.id) }) { album in
+            Button(album.name) { action(album.id) }
+        }
+        ForEach(library.folders) { folder in
+            let folderAlbums = folder.albumIDs.compactMap { id in
+                albums.first(where: { $0.id == id })
+            }
+            if !folderAlbums.isEmpty {
+                Menu(folder.name) {
+                    ForEach(folderAlbums) { album in
+                        Button(album.name) { action(album.id) }
+                    }
+                }
+            }
+        }
     }
 
     /// 通用筛选菜单：时间范围、收藏状态与文件大小区间。

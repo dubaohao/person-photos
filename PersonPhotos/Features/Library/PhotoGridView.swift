@@ -323,6 +323,44 @@ struct PhotoGridView: View {
         }
     }
 
+    /// 与侧边栏一致的相簿层级：未归组相簿在前，文件夹作为子菜单。
+    @ViewBuilder
+    private func albumMenuItems(
+        for photo: PhotoItem,
+        action: @escaping (Album.ID) -> Void
+    ) -> some View {
+        if library.albums.isEmpty {
+            Text(settings.text("album.emptyHint"))
+        } else {
+            ForEach(library.ungroupedAlbums) { album in
+                Button {
+                    action(album.id)
+                } label: {
+                    Label(
+                        album.name,
+                        systemImage: album.photoIDs.contains(photo.id) ? "checkmark" : "folder"
+                    )
+                }
+            }
+            ForEach(library.folders) { folder in
+                Menu(folder.name) {
+                    ForEach(folder.albumIDs, id: \.self) { albumID in
+                        if let album = library.albums.first(where: { $0.id == albumID }) {
+                            Button {
+                                action(album.id)
+                            } label: {
+                                Label(
+                                    album.name,
+                                    systemImage: album.photoIDs.contains(photo.id) ? "checkmark" : "folder"
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     /// 照片右键或长按菜单。
     @ViewBuilder
     private func photoContextMenu(_ photo: PhotoItem) -> some View {
@@ -331,20 +369,7 @@ struct PhotoGridView: View {
             library.toggleFavorite(for: photo)
         }
         Menu(settings.text("album.addTo")) {
-            if library.albums.isEmpty {
-                Text(settings.text("album.emptyHint"))
-            } else {
-                ForEach(library.albums) { album in
-                    Button {
-                        addContextPhoto(photo, toAlbumID: album.id)
-                    } label: {
-                        Label(
-                            album.name,
-                            systemImage: album.photoIDs.contains(photo.id) ? "checkmark" : "folder"
-                        )
-                    }
-                }
-            }
+            albumMenuItems(for: photo) { addContextPhoto(photo, toAlbumID: $0) }
         }
         Menu(settings.text("transfer.send")) {
             if transfer.peers.isEmpty {
