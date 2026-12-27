@@ -1,4 +1,5 @@
 import SwiftUI
+import AVKit
 
 /// 在独立预览窗口中展示照片原图和常用操作。
 struct PhotoDetailView: View {
@@ -18,7 +19,9 @@ struct PhotoDetailView: View {
             ZStack {
                 Color.appCanvasBackground
 
-                if let image = loadPlatformImage(from: library.fileURL(for: currentPhoto)) {
+                if currentPhoto.isVideo {
+                    VideoPreview(url: library.fileURL(for: currentPhoto))
+                } else if let image = loadPlatformImage(from: library.fileURL(for: currentPhoto)) {
                     Image(platformImage: image)
                         .resizable()
                         .scaledToFit()
@@ -70,5 +73,20 @@ struct PhotoDetailView: View {
                 Button(settings.text("action.close")) { dismiss() }
             }
         }
+    }
+}
+
+/// 持有 AVPlayer 实例，避免界面刷新时中断视频播放。
+private struct VideoPreview: View {
+    let url: URL
+    @State private var player: AVPlayer?
+
+    var body: some View {
+        VideoPlayer(player: player)
+            .onAppear { player = AVPlayer(url: url) }
+            .onDisappear {
+                player?.pause()
+                player = nil
+            }
     }
 }

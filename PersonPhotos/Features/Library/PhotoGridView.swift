@@ -8,12 +8,39 @@ struct PhotoGridView: View {
     let photos: [PhotoItem]
     @Binding var selectedPhotos: Set<PhotoItem.ID>
     @Binding var previewedPhoto: PhotoItem?
-    let isFavoritesView: Bool
+    @Binding var isSelectionMode: Bool
+    let hasActiveFilters: Bool
+    let isVideosView: Bool
     let hasSearchText: Bool
 
     @EnvironmentObject private var library: PhotoLibrary
     @EnvironmentObject private var settings: AppSettings
     @EnvironmentObject private var transfer: LANTransferService
+
+    @State private var cellFrames: [PhotoItem.ID: CGRect] = [:]
+    @State private var marqueeStart: CGPoint?
+    @State private var marqueeEnd: CGPoint?
+    @State private var dragBaseSelection: Set<PhotoItem.ID> = []
+    @State private var didMarquee = false
+
+    /// macOS 可直接拖动框选；iOS 在长按进入多选后启用框选。
+    private var isMarqueeEnabled: Bool {
+#if os(macOS)
+        true
+#else
+        isSelectionMode
+#endif
+    }
+
+    private var marqueeRect: CGRect? {
+        guard let start = marqueeStart, let end = marqueeEnd else { return nil }
+        return CGRect(
+            x: min(start.x, end.x),
+            y: min(start.y, end.y),
+            width: abs(end.x - start.x),
+            height: abs(end.y - start.y)
+        )
+    }
 
     private var columns: [GridItem] {
         [
@@ -44,12 +71,29 @@ struct PhotoGridView: View {
                                 )
                             }
                             .buttonStyle(.plain)
+                            .background(
+                                GeometryReader { proxy in
+                                    Color.clear.preference(
+                                        key: PhotoFrameKey.self,
+                                        value: [photo.id: proxy.frame(in: .named("photoGrid"))]
+                                    )
+                                }
+                            )
                             .simultaneousGesture(
                                 TapGesture(count: 2).onEnded {
+                                    guard !isSelectionMode else { return }
                                     selectedPhotos = [photo.id]
                                     previewedPhoto = photo
                                 }
                             )
+#if os(iOS)
+                            .simultaneousGesture(
+                                LongPressGesture(minimumDuration: 0.35).onEnded { _ in
+                                    isSelectionMode = true
+                                    select(photo)
+                                }
+                            )
+#endif
                             .contextMenu {
                                 Button(settings.text("action.quickLook")) { previewedPhoto = photo }
                                 Button(settings.text(photo.isFavorite ? "action.unfavorite" : "action.favorite")) {
@@ -69,10 +113,57 @@ struct PhotoGridView: View {
                     }
                     .padding(24)
                 }
+                .coordinateSpace(name: "photoGrid")
+                .scrollDisabled(isSelectionMode)
+                .simultaneousGesture(
+                    DragGesture(minimumDistance: 6)
+                        .onChanged { value in
+                            guard isMarqueeEnabled else { return }
+                            if marqueeStart == nil {
+                                dragBaseSelection = isSelectionMode || isAdditiveModifierPressed
+                                    ? selectedPhotos
+                                    : []
+                            }
+                            marqueeStart = value.startLocation
+                            marqueeEnd = value.location
+                            if let marqueeRect { updateMarqueeSelection(marqueeRect) }
+                        }
+                        .onEnded { _ in
+                            marqueeStart = nil
+                            marqueeEnd = nil
+                            if didMarquee {
+                                DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
+                                    didMarquee = false
+                                }
+                            }
+                        }
+                )
+                .overlay {
+                    if let marqueeRect {
+                        RoundedRectangle(cornerRadius: 6)
+                            .fill(Color.accentColor.opacity(0.16))
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 6)
+                                    .strokeBorder(Color.accentColor, lineWidth: 1.5)
+                            )
+                            .frame(width: marqueeRect.width, height: marqueeRect.height)
+                            .position(x: marqueeRect.midX, y: marqueeRect.midY)
+                            .allowsHitTesting(false)
+                    }
+                }
+                .onPreferenceChange(PhotoFrameKey.self) { frames in
+                    if frames != cellFrames { cellFrames = frames }
+                }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color.appWindowBackground)
+        .onChange(of: isSelectionMode) { _, active in
+            if !active {
+                marqueeStart = nil
+                marqueeEnd = nil
+            }
+        }
     }
 
     @ViewBuilder
@@ -83,11 +174,19 @@ struct PhotoGridView: View {
             } description: {
                 Text(settings.text("empty.search.description"))
             }
-        } else if isFavoritesView {
+        } else if hasActiveFilters {
             ContentUnavailableView {
-                Label(settings.text("empty.favorites.title"), systemImage: "heart")
+                Label(settings.text("empty.filtered.title"), systemImage: "line.3.horizontal.decrease.circle")
             } description: {
-                Text(settings.text("empty.favorites.description"))
+                Text(settings.text("empty.filtered.description"))
+            } actions: {
+                Button(settings.text("action.resetFilters")) { settings.resetFilters() }
+            }
+        } else if isVideosView {
+            ContentUnavailableView {
+                Label(settings.text("empty.videos.title"), systemImage: "video")
+            } description: {
+                Text(settings.text("empty.videos.description"))
             }
         } else {
             ContentUnavailableView {
@@ -98,9 +197,20 @@ struct PhotoGridView: View {
         }
     }
 
-    /// 支持普通单选和按住 Command 键的多选操作（iOS 无修饰键，按单选处理）。
+    /// 框选时把所有与矩形相交的照片加入当前选择集合。
+    private func updateMarqueeSelection(_ rect: CGRect) {
+        guard rect.width > 12 || rect.height > 12 else { return }
+        didMarquee = true
+        let hits = cellFrames.compactMap { id, frame -> PhotoItem.ID? in
+            frame.intersects(rect) ? id : nil
+        }
+        selectedPhotos = dragBaseSelection.union(hits)
+    }
+
+    /// 支持单选、长按多选、框选与按住 Command 键的多选操作。
     private func select(_ photo: PhotoItem) {
-        if isMultiSelectModifierPressed {
+        guard !didMarquee else { return }
+        if isSelectionMode || isMultiSelectModifierPressed {
             if selectedPhotos.contains(photo.id) {
                 selectedPhotos.remove(photo.id)
             } else {
@@ -127,6 +237,15 @@ struct PhotoGridView: View {
         false
 #endif
     }
+
+    /// 框选时是否保留已有选择（Shift / Command 或 iOS 多选状态）。
+    private var isAdditiveModifierPressed: Bool {
+#if os(macOS)
+        NSEvent.modifierFlags.contains([.shift, .command])
+#else
+        false
+#endif
+    }
 }
 
 /// 绘制网格中的单张照片、名称、日期和收藏标记。
@@ -145,17 +264,27 @@ private struct PhotoCell: View {
                 .fill(Color.appControlBackground)
                 .aspectRatio(4 / 3, contentMode: .fit)
                 .overlay {
-                    if let image = loadPlatformImage(from: imageURL) {
+                    if let image = loadPlatformThumbnail(from: imageURL, isVideo: photo.isVideo) {
                         Image(platformImage: image)
                             .resizable()
                             .scaledToFill()
-                    } else {
-                        Image(systemName: "photo")
-                            .font(.largeTitle)
-                            .foregroundStyle(.secondary)
+                } else {
+                    Image(systemName: photo.isVideo ? "film" : "photo")
+                        .font(.largeTitle)
+                        .foregroundStyle(.secondary)
+                }
+            }
+                .clipShape(RoundedRectangle(cornerRadius: 9))
+                .overlay(alignment: .bottomLeading) {
+                    if photo.isVideo {
+                        Image(systemName: "play.circle.fill")
+                            .font(.callout)
+                            .foregroundStyle(.white)
+                            .padding(6)
+                            .background(.black.opacity(0.42), in: Circle())
+                            .padding(8)
                     }
                 }
-                .clipShape(RoundedRectangle(cornerRadius: 9))
                 .overlay(alignment: .topTrailing) {
                     if photo.isFavorite {
                         Image(systemName: "heart.fill")
@@ -195,5 +324,14 @@ private struct PhotoCell: View {
             "\(photo.displayName)\(photo.isFavorite ? settings.text("accessibility.favorite") : "")"
         )
         .accessibilityHint(settings.text("accessibility.preview"))
+    }
+}
+
+/// 收集每张照片卡片在网格坐标系中的矩形，用于拖动框选。
+private struct PhotoFrameKey: PreferenceKey {
+    static var defaultValue: [PhotoItem.ID: CGRect] = [:]
+
+    static func reduce(value: inout [PhotoItem.ID: CGRect], nextValue: () -> [PhotoItem.ID: CGRect]) {
+        value.merge(nextValue(), uniquingKeysWith: { _, new in new })
     }
 }

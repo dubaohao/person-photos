@@ -202,12 +202,12 @@ final class LANTransferService: ObservableObject {
                 }
                 try await client.completeTransfer(transferID: transferID, to: peer)
                 sendProgress = nil
-                statusMessage = AppLocalization.format("lan.sent", validPairs.count, peer.name)
+                statusMessage = AppLocalization.format("transfer.sent", validPairs.count, peer.name)
             } catch {
                 await client.cancelTransfer(transferID: transferID, to: peer)
                 sendProgress = nil
                 if case LANTransferError.canceled = error {
-                    statusMessage = AppLocalization.text("lan.sendCanceled")
+                    statusMessage = AppLocalization.text("transfer.sendCanceled")
                 } else {
                     errorMessage = AppLocalization.format(
                         "error.lan.send",
@@ -298,7 +298,7 @@ extension LANTransferService: LANTransferServerDelegate {
         let imported = library.importStagedPhotos(staged)
         receiptProgress = nil
         if imported == descriptors.count {
-            statusMessage = AppLocalization.format("lan.received", imported, progress.peerName)
+            statusMessage = AppLocalization.format("transfer.received", imported, progress.peerName)
         }
         return imported == descriptors.count
     }
@@ -306,7 +306,7 @@ extension LANTransferService: LANTransferServerDelegate {
     func transferServer(_ server: LANTransferServer, didCancelTransfer transferID: String) {
         if receiptProgress?.id == transferID {
             receiptProgress = nil
-            statusMessage = AppLocalization.text("lan.receiveCanceled")
+            statusMessage = AppLocalization.text("transfer.receiveCanceled")
         }
     }
 }

@@ -7,6 +7,38 @@ struct PhotoItem: Identifiable, Codable, Hashable {
     let originalFileName: String
     let importedAt: Date
     var isFavorite: Bool
+    var isVideo: Bool = false
+
+    init(
+        id: UUID,
+        storedFileName: String,
+        originalFileName: String,
+        importedAt: Date,
+        isFavorite: Bool,
+        isVideo: Bool = false
+    ) {
+        self.id = id
+        self.storedFileName = storedFileName
+        self.originalFileName = originalFileName
+        self.importedAt = importedAt
+        self.isFavorite = isFavorite
+        self.isVideo = isVideo
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case id, storedFileName, originalFileName, importedAt, isFavorite, isVideo
+    }
+
+    /// 兼容旧版照片清单中缺少 `isVideo` 字段的记录。
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(UUID.self, forKey: .id)
+        storedFileName = try container.decode(String.self, forKey: .storedFileName)
+        originalFileName = try container.decode(String.self, forKey: .originalFileName)
+        importedAt = try container.decode(Date.self, forKey: .importedAt)
+        isFavorite = try container.decodeIfPresent(Bool.self, forKey: .isFavorite) ?? false
+        isVideo = try container.decodeIfPresent(Bool.self, forKey: .isVideo) ?? false
+    }
 
     /// 返回不包含扩展名的照片展示名称。
     var displayName: String {

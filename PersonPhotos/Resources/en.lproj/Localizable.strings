@@ -1,36 +1,73 @@
 "app.name" = "Personal Album";
 "sidebar.albums" = "Albums";
 "sidebar.tools" = "Tools";
-"filter.all" = "All Photos";
-"filter.favorites" = "Favorites";
-"search.prompt" = "Search Photos";
-"photos.count" = "%ld photos";
+"filter.allMedia" = "All Media";
+"filter.photos" = "Photos";
+"filter.videos" = "Videos";
+"search.prompt" = "Search file names";
+"photos.count" = "%ld items";
+"selection.count" = "%ld selected";
 
 "action.quickLook" = "Quick Look";
-"action.quickLookSelected" = "Quick Look at selected photo";
+"action.quickLookSelected" = "Quick Look at selected item";
 "action.delete" = "Delete";
-"action.deleteSelected" = "Delete selected photos";
-"action.import" = "Import Photos";
+"action.deleteSelected" = "Delete selected items";
+"action.import" = "Import";
 "action.sendHelp" = "Send to nearby devices over LAN";
-"action.importHelp" = "Import photos from your Mac";
+"action.done" = "Done";
+"action.filter" = "Filter";
+"action.resetFilters" = "Reset Filters";
+"action.sort" = "Sort";
+"action.selection" = "Select";
+"action.selectAll" = "Select All";
+"action.clearSelection" = "Deselect";
+"action.invertSelection" = "Invert Selection";
+"action.importHelp" = "Import photos or videos from your Mac";
 "action.cancel" = "Cancel";
 "action.ok" = "OK";
 "action.close" = "Close";
 "action.favorite" = "Favorite";
 "action.unfavorite" = "Unfavorite";
+"action.refresh" = "Refresh";
 
-"delete.title" = "Delete Selected Photos?";
-"delete.message" = "This will delete %ld photos from Personal Album. This action cannot be undone.";
+"filter.date.title" = "Date Range";
+"filter.date.all" = "Any Time";
+"filter.date.today" = "Today";
+"filter.date.last7Days" = "Last 7 Days";
+"filter.date.last30Days" = "Last 30 Days";
+"filter.date.thisYear" = "This Year";
+"filter.favorite.title" = "Favorites";
+"filter.favorite.all" = "All";
+"filter.favorite.favoritesOnly" = "Favorites Only";
+"filter.favorite.excludeFavorites" = "Exclude Favorites";
+"filter.size.title" = "File Size";
+"filter.size.all" = "Any Size";
+"filter.size.small" = "Under 1 MB";
+"filter.size.medium" = "1 MB – 10 MB";
+"filter.size.large" = "Over 10 MB";
+
+"sort.title" = "Sort By";
+"sort.order" = "Sort Order";
+"sort.importedAt" = "Import Date";
+"sort.fileName" = "File Name";
+"sort.fileSize" = "File Size";
+"sort.ascending" = "Ascending";
+"sort.descending" = "Descending";
+
+"delete.title" = "Delete Selected Items?";
+"delete.message" = "This will delete %ld items from Personal Album. This action cannot be undone.";
 "error.title" = "Action Not Completed";
 "error.retry" = "Please try again later.";
 "error.openPicker" = "The photo picker could not be opened: %@";
 
-"empty.search.title" = "No Photos Found";
+"empty.search.title" = "No Items Found";
 "empty.search.description" = "Try searching with a different file name.";
-"empty.favorites.title" = "No Favorites Yet";
-"empty.favorites.description" = "Choose Favorite from a photo's menu and it will appear here.";
+"empty.filtered.title" = "No Matching Items";
+"empty.filtered.description" = "Try adjusting your filters, or reset them to see everything.";
 "empty.library.title" = "Start with Your First Photo";
-"empty.library.description" = "Click Import Photos in the toolbar and choose one or more images.";
+"empty.library.description" = "Click Import in the toolbar and choose one or more photos or videos.";
+"empty.videos.title" = "No Videos Yet";
+"empty.videos.description" = "Click Import in the toolbar and choose one or more video files.";
 
 "accessibility.favorite" = ", Favorite";
 "accessibility.preview" = "Double-click to Quick Look";
@@ -47,7 +84,7 @@
 "settings.thumbnailSize" = "Thumbnail size";
 "settings.showDates" = "Show photo import dates";
 "settings.libraryLocation" = "Library location";
-"settings.photoCount" = "Photo count";
+"settings.photoCount" = "Item count";
 "settings.showInFinder" = "Show in Finder";
 
 "language.system" = "System";
@@ -63,8 +100,6 @@
 "error.loadLibrary" = "Cannot read the photo library: %@";
 "error.saveLibrary" = "Cannot save the photo library: %@";
 
-"action.refresh" = "Refresh";
-
 "transfer.title" = "LAN Transfer";
 "transfer.help" = "Send or receive photos over your local network";
 "transfer.thisDevice" = "This Device";
@@ -74,8 +109,8 @@
 "transfer.status.offline" = "LAN transfer paused";
 "transfer.description" = "Nearby devices running this app appear automatically on the same Wi-Fi. Both sending and receiving require confirmation.";
 "transfer.sendPhotos" = "Send Photos";
-"transfer.selectedPhotos" = "Selected Photos";
-"transfer.noSelection" = "Select photos in the library first to send them.";
+"transfer.selectedPhotos" = "Selected Items";
+"transfer.noSelection" = "Select photos or videos in the library first to send them.";
 "transfer.nearbyDevices" = "Nearby Devices";
 "transfer.noPeers" = "No nearby devices found";
 "transfer.sendHint" = "Select photos in the library, then choose Send in the toolbar to pick a nearby device.";

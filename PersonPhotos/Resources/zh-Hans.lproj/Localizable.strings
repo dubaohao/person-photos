@@ -1,36 +1,73 @@
 "app.name" = "个人相簿";
 "sidebar.albums" = "相簿";
 "sidebar.tools" = "工具";
-"filter.all" = "所有照片";
-"filter.favorites" = "收藏";
-"search.prompt" = "搜索照片";
-"photos.count" = "%ld 张照片";
+"filter.allMedia" = "所有资源";
+"filter.photos" = "照片";
+"filter.videos" = "视频";
+"search.prompt" = "搜索文件名";
+"photos.count" = "%ld 项";
+"selection.count" = "已选中 %ld 项";
 
 "action.quickLook" = "快速查看";
-"action.quickLookSelected" = "快速查看所选照片";
+"action.quickLookSelected" = "快速查看所选项目";
 "action.delete" = "删除";
-"action.deleteSelected" = "删除所选照片";
-"action.import" = "导入照片";
+"action.deleteSelected" = "删除所选项目";
+"action.import" = "导入";
 "action.sendHelp" = "通过局域网发送给附近设备";
-"action.importHelp" = "从 Mac 导入照片";
+"action.done" = "完成";
+"action.filter" = "筛选";
+"action.resetFilters" = "重置筛选";
+"action.sort" = "排序";
+"action.selection" = "选择";
+"action.selectAll" = "全选";
+"action.clearSelection" = "取消选中";
+"action.invertSelection" = "反选";
+"action.importHelp" = "从 Mac 导入照片或视频";
 "action.cancel" = "取消";
 "action.ok" = "好";
 "action.close" = "关闭";
 "action.favorite" = "收藏";
 "action.unfavorite" = "取消收藏";
+"action.refresh" = "刷新";
 
-"delete.title" = "删除所选照片？";
-"delete.message" = "将从个人相簿中删除 %ld 张照片，此操作无法撤销。";
+"filter.date.title" = "时间范围";
+"filter.date.all" = "全部时间";
+"filter.date.today" = "今天";
+"filter.date.last7Days" = "最近 7 天";
+"filter.date.last30Days" = "最近 30 天";
+"filter.date.thisYear" = "今年";
+"filter.favorite.title" = "收藏状态";
+"filter.favorite.all" = "全部";
+"filter.favorite.favoritesOnly" = "仅看收藏";
+"filter.favorite.excludeFavorites" = "不看收藏";
+"filter.size.title" = "文件大小";
+"filter.size.all" = "不限";
+"filter.size.small" = "小于 1 MB";
+"filter.size.medium" = "1 MB – 10 MB";
+"filter.size.large" = "大于 10 MB";
+
+"sort.title" = "排序依据";
+"sort.order" = "排序方向";
+"sort.importedAt" = "导入时间";
+"sort.fileName" = "文件名";
+"sort.fileSize" = "文件大小";
+"sort.ascending" = "升序";
+"sort.descending" = "降序";
+
+"delete.title" = "删除所选项目？";
+"delete.message" = "将从个人相簿中删除 %ld 个项目，此操作无法撤销。";
 "error.title" = "操作未完成";
 "error.retry" = "请稍后重试。";
 "error.openPicker" = "无法打开照片选择器：%@";
 
-"empty.search.title" = "没有找到照片";
+"empty.search.title" = "没有找到项目";
 "empty.search.description" = "尝试使用其他文件名进行搜索。";
-"empty.favorites.title" = "还没有收藏";
-"empty.favorites.description" = "在照片菜单中选择“收藏”，它会出现在这里。";
+"empty.filtered.title" = "没有符合条件的项目";
+"empty.filtered.description" = "试试调整筛选条件，或重置筛选查看全部内容。";
 "empty.library.title" = "从第一张照片开始";
-"empty.library.description" = "点击工具栏中的“导入照片”，选择一张或多张图片。";
+"empty.library.description" = "点击工具栏中的“导入”，选择一张或多张照片或视频。";
+"empty.videos.title" = "还没有视频";
+"empty.videos.description" = "点击工具栏中的“导入”，选择一个或多个视频文件。";
 
 "accessibility.favorite" = "，已收藏";
 "accessibility.preview" = "双击可快速查看";
@@ -47,7 +84,7 @@
 "settings.thumbnailSize" = "缩略图大小";
 "settings.showDates" = "显示照片导入日期";
 "settings.libraryLocation" = "照片库位置";
-"settings.photoCount" = "照片数量";
+"settings.photoCount" = "项目数量";
 "settings.showInFinder" = "在访达中显示";
 
 "language.system" = "跟随系统";
@@ -63,8 +100,6 @@
 "error.loadLibrary" = "无法读取照片库：%@";
 "error.saveLibrary" = "无法保存照片库：%@";
 
-"action.refresh" = "刷新";
-
 "transfer.title" = "局域网传输";
 "transfer.help" = "在局域网内发送或接收照片";
 "transfer.thisDevice" = "本机";
@@ -74,8 +109,8 @@
 "transfer.status.offline" = "已暂停局域网传输";
 "transfer.description" = "连接同一 Wi-Fi 时，附近运行本应用的设备会自动出现。发送和接收均需对方确认。";
 "transfer.sendPhotos" = "发送照片";
-"transfer.selectedPhotos" = "已选照片";
-"transfer.noSelection" = "请先在相簿中选中要发送的照片。";
+"transfer.selectedPhotos" = "已选项目";
+"transfer.noSelection" = "请先在相簿中选中要发送的照片或视频。";
 "transfer.nearbyDevices" = "附近设备";
 "transfer.noPeers" = "暂未发现附近设备";
 "transfer.sendHint" = "在相簿中选中照片后，点击工具栏的“发送”选择附近设备。";

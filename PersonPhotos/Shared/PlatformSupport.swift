@@ -1,4 +1,5 @@
 import SwiftUI
+import AVKit
 
 #if os(macOS)
 import AppKit
@@ -16,6 +17,32 @@ func loadPlatformImage(from url: URL) -> PlatformImage? {
 #else
     UIImage(contentsOfFile: url.path)
 #endif
+}
+
+private let videoThumbnailCache = NSCache<NSString, PlatformImage>()
+
+/// 读取照片或视频的缩略图，视频首帧会缓存以避免重复解码。
+func loadPlatformThumbnail(from url: URL, isVideo: Bool) -> PlatformImage? {
+    guard isVideo else { return loadPlatformImage(from: url) }
+    let key = url.path as NSString
+    if let cached = videoThumbnailCache.object(forKey: key) { return cached }
+
+    let asset = AVURLAsset(url: url)
+    let generator = AVAssetImageGenerator(asset: asset)
+    generator.appliesPreferredTrackTransform = true
+    generator.maximumSize = CGSize(width: 420, height: 320)
+    guard let cgImage = try? generator.copyCGImage(
+        at: CMTime(seconds: 0.1, preferredTimescale: 600),
+        actualTime: nil
+    ) else { return nil }
+
+    #if os(macOS)
+    let image = NSImage(cgImage: cgImage, size: NSSize(width: cgImage.width, height: cgImage.height))
+    #else
+    let image = UIImage(cgImage: cgImage)
+    #endif
+    videoThumbnailCache.setObject(image, forKey: key)
+    return image
 }
 
 extension Image {

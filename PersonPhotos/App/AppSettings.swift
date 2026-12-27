@@ -66,26 +66,122 @@ enum AppTheme: String, CaseIterable, Identifiable {
     }
 }
 
-/// 定义侧边栏中可切换的照片筛选范围。
+/// 定义侧边栏中的资源分类。
 enum PhotoFilter: String, CaseIterable, Identifiable {
-    case all
-    case favorites
+    case allMedia = "all"
+    case photos
+    case videos
 
     var id: String { rawValue }
 
     var localizationKey: String {
         switch self {
-        case .all: "filter.all"
-        case .favorites: "filter.favorites"
+        case .allMedia: "filter.allMedia"
+        case .photos: "filter.photos"
+        case .videos: "filter.videos"
         }
     }
 
     var systemImage: String {
         switch self {
-        case .all: "photo.on.rectangle.angled"
-        case .favorites: "heart"
+        case .allMedia: "square.grid.2x2"
+        case .photos: "photo"
+        case .videos: "video"
         }
     }
+}
+
+/// 通用筛选：按导入时间范围。
+enum MediaDateRange: String, CaseIterable, Identifiable {
+    case all
+    case today
+    case last7Days
+    case last30Days
+    case thisYear
+
+    var id: String { rawValue }
+
+    var localizationKey: String { "filter.date.\(rawValue)" }
+
+    /// 判断导入时间是否落在所选范围内。
+    func matches(_ date: Date, calendar: Calendar = .current) -> Bool {
+        switch self {
+        case .all:
+            return true
+        case .today:
+            return calendar.isDateInToday(date)
+        case .last7Days:
+            guard let start = calendar.date(byAdding: .day, value: -6, to: calendar.startOfDay(for: Date())) else {
+                return true
+            }
+            return date >= start
+        case .last30Days:
+            guard let start = calendar.date(byAdding: .day, value: -29, to: calendar.startOfDay(for: Date())) else {
+                return true
+            }
+            return date >= start
+        case .thisYear:
+            return calendar.component(.year, from: date) == calendar.component(.year, from: Date())
+        }
+    }
+}
+
+/// 通用筛选：收藏状态三态。
+enum FavoriteFilter: String, CaseIterable, Identifiable {
+    case all
+    case favoritesOnly
+    case excludeFavorites
+
+    var id: String { rawValue }
+
+    var localizationKey: String { "filter.favorite.\(rawValue)" }
+}
+
+/// 通用筛选：文件体积区间。
+enum MediaSizeRange: String, CaseIterable, Identifiable {
+    case all
+    case small
+    case medium
+    case large
+
+    var id: String { rawValue }
+
+    var localizationKey: String { "filter.size.\(rawValue)" }
+
+    /// 判断文件字节数是否落在所选区间内。
+    func matches(_ byteCount: Int64) -> Bool {
+        switch self {
+        case .all:
+            return true
+        case .small:
+            return byteCount < 1_000_000
+        case .medium:
+            return (1_000_000..<10_000_000).contains(byteCount)
+        case .large:
+            return byteCount >= 10_000_000
+        }
+    }
+}
+
+/// 排序依据。
+enum MediaSortField: String, CaseIterable, Identifiable {
+    case importedAt
+    case fileName
+    case fileSize
+
+    var id: String { rawValue }
+
+    var localizationKey: String { "sort.\(rawValue)" }
+}
+
+/// 排序方向。
+enum MediaSortOrder: String, CaseIterable, Identifiable {
+    case descending
+    case ascending
+
+    var id: String { rawValue }
+
+    var localizationKey: String { "sort.\(rawValue)" }
 }
 
 /// 保存并发布应用设置，使所有窗口即时响应变化。
@@ -103,6 +199,10 @@ final class AppSettings: ObservableObject {
         didSet { defaults.set(defaultView.rawValue, forKey: "defaultView") }
     }
 
+    @Published var sidebarOrder: [PhotoFilter] {
+        didSet { defaults.set(sidebarOrder.map(\.rawValue), forKey: "sidebarOrder") }
+    }
+
     @Published var thumbnailSize: Double {
         didSet { defaults.set(thumbnailSize, forKey: "thumbnailSize") }
     }
@@ -111,15 +211,69 @@ final class AppSettings: ObservableObject {
         didSet { defaults.set(showPhotoDate, forKey: "showPhotoDate") }
     }
 
+    @Published var dateRange: MediaDateRange {
+        didSet { defaults.set(dateRange.rawValue, forKey: "filterDateRange") }
+    }
+
+    @Published var favoriteFilter: FavoriteFilter {
+        didSet { defaults.set(favoriteFilter.rawValue, forKey: "filterFavorite") }
+    }
+
+    @Published var sizeRange: MediaSizeRange {
+        didSet { defaults.set(sizeRange.rawValue, forKey: "filterSizeRange") }
+    }
+
+    @Published var sortField: MediaSortField {
+        didSet { defaults.set(sortField.rawValue, forKey: "sortField") }
+    }
+
+    @Published var sortOrder: MediaSortOrder {
+        didSet { defaults.set(sortOrder.rawValue, forKey: "sortOrder") }
+    }
+
+    /// 当前是否启用了任意筛选条件。
+    var hasActiveFilters: Bool {
+        dateRange != .all || favoriteFilter != .all || sizeRange != .all
+    }
+
     private let defaults = UserDefaults.standard
 
     /// 从用户默认设置恢复语言、主题和照片网格选项。
     init() {
         language = AppLanguage(rawValue: defaults.string(forKey: "appLanguage") ?? "") ?? .system
         theme = AppTheme(rawValue: defaults.string(forKey: "appTheme") ?? "") ?? .system
-        defaultView = PhotoFilter(rawValue: defaults.string(forKey: "defaultView") ?? "") ?? .all
+        defaultView = PhotoFilter(rawValue: defaults.string(forKey: "defaultView") ?? "") ?? .allMedia
+        let storedOrder = defaults.array(forKey: "sidebarOrder") as? [String] ?? []
+        sidebarOrder = Self.mergedSidebarOrder(storedOrder.compactMap(PhotoFilter.init(rawValue:)))
         thumbnailSize = defaults.object(forKey: "thumbnailSize") as? Double ?? 170
         showPhotoDate = defaults.object(forKey: "showPhotoDate") as? Bool ?? true
+        dateRange = MediaDateRange(rawValue: defaults.string(forKey: "filterDateRange") ?? "") ?? .all
+        favoriteFilter = FavoriteFilter(rawValue: defaults.string(forKey: "filterFavorite") ?? "") ?? .all
+        sizeRange = MediaSizeRange(rawValue: defaults.string(forKey: "filterSizeRange") ?? "") ?? .all
+        sortField = MediaSortField(rawValue: defaults.string(forKey: "sortField") ?? "") ?? .importedAt
+        sortOrder = MediaSortOrder(rawValue: defaults.string(forKey: "sortOrder") ?? "") ?? .descending
+    }
+
+    /// 清除全部筛选条件，保留排序方式。
+    func resetFilters() {
+        dateRange = .all
+        favoriteFilter = .all
+        sizeRange = .all
+    }
+
+    /// 按拖动结果更新侧边栏分类顺序。
+    func moveSidebarFilter(from source: IndexSet, to destination: Int) {
+        var order = sidebarOrder
+        order.move(fromOffsets: source, toOffset: destination)
+        sidebarOrder = Self.mergedSidebarOrder(order)
+    }
+
+    /// 合并已保存的顺序与全部分类，兼容旧设置和新增分类。
+    private static func mergedSidebarOrder(_ stored: [PhotoFilter]) -> [PhotoFilter] {
+        var result: [PhotoFilter] = []
+        for filter in stored where !result.contains(filter) { result.append(filter) }
+        for filter in PhotoFilter.allCases where !result.contains(filter) { result.append(filter) }
+        return result
     }
 
     /// 返回当前界面语言对应的文本。

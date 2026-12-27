@@ -1,4 +1,5 @@
 import Foundation
+import UniformTypeIdentifiers
 
 /// 管理本地照片文件、收藏状态与元数据持久化。
 @MainActor
@@ -8,6 +9,7 @@ final class PhotoLibrary: ObservableObject {
 
     private let fileManager = FileManager.default
     private let libraryDirectory: URL
+    private var sizeCache: [UUID: Int64] = [:]
 
     /// 照片库根目录，供设置页展示和在访达中打开。
     var location: URL { libraryDirectory }
@@ -33,6 +35,14 @@ final class PhotoLibrary: ObservableObject {
         photosDirectory.appendingPathComponent(photo.storedFileName, isDirectory: false)
     }
 
+    /// 返回并缓存照片或视频文件的字节大小，用于筛选与排序。
+    func fileSize(for photo: PhotoItem) -> Int64 {
+        if let cached = sizeCache[photo.id] { return cached }
+        let size = (try? fileManager.attributesOfItem(atPath: fileURL(for: photo).path)[.size] as? NSNumber)?.int64Value ?? 0
+        sizeCache[photo.id] = size
+        return size
+    }
+
     /// 将用户选择的图片复制到应用照片库，并保存对应元数据。
     func importPhotos(from urls: [URL]) {
         var importedPhotos: [PhotoItem] = []
@@ -55,7 +65,8 @@ final class PhotoLibrary: ObservableObject {
                         storedFileName: storedFileName,
                         originalFileName: url.lastPathComponent,
                         importedAt: Date(),
-                        isFavorite: false
+                        isFavorite: false,
+                        isVideo: Self.isVideoFile(url)
                     )
                 )
             } catch {
@@ -70,6 +81,7 @@ final class PhotoLibrary: ObservableObject {
         guard !importedPhotos.isEmpty else { return }
         photos.append(contentsOf: importedPhotos)
         photos.sort { $0.importedAt > $1.importedAt }
+        sizeCache.removeAll()
         savePhotos()
     }
 
@@ -93,7 +105,8 @@ final class PhotoLibrary: ObservableObject {
                         storedFileName: storedFileName,
                         originalFileName: entry.originalFileName,
                         importedAt: Date(),
-                        isFavorite: false
+                        isFavorite: false,
+                        isVideo: Self.isVideoFileName(entry.originalFileName)
                     )
                 )
             } catch {
@@ -108,6 +121,7 @@ final class PhotoLibrary: ObservableObject {
         guard !importedPhotos.isEmpty else { return 0 }
         photos.append(contentsOf: importedPhotos)
         photos.sort { $0.importedAt > $1.importedAt }
+        sizeCache.removeAll()
         savePhotos()
         return importedPhotos.count
     }
@@ -140,7 +154,18 @@ final class PhotoLibrary: ObservableObject {
         }
 
         photos.removeAll { deletedIDs.contains($0.id) }
+        for id in deletedIDs { sizeCache.removeValue(forKey: id) }
         savePhotos()
+    }
+
+    /// 按文件扩展名判断是否为视频，用于照片与视频混合导入。
+    private static func isVideoFile(_ url: URL) -> Bool {
+        isVideoFileName(url.lastPathComponent)
+    }
+
+    private static func isVideoFileName(_ fileName: String) -> Bool {
+        guard let type = UTType(filenameExtension: (fileName as NSString).pathExtension) else { return false }
+        return type.conforms(to: .movie) || type.conforms(to: .video)
     }
 
     /// 创建保存照片库文件所需的目录。

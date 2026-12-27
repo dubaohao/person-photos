@@ -6,13 +6,14 @@ struct ContentView: View {
     @EnvironmentObject private var library: PhotoLibrary
     @EnvironmentObject private var settings: AppSettings
     @EnvironmentObject private var transfer: LANTransferService
-    @State private var selectedSection: SidebarSelection? = .filter(.all)
+    @State private var selectedSection: SidebarSelection? = .filter(.allMedia)
     @State private var selectedPhotos: Set<PhotoItem.ID> = []
     @State private var previewedPhoto: PhotoItem?
     @State private var searchText = ""
     @State private var isImporting = false
     @State private var isConfirmingDeletion = false
     @State private var isShowingSettings = false
+    @State private var isSelectionMode = false
 
     private var selectedFilter: PhotoFilter? {
         if case .filter(let filter) = selectedSection { return filter }
@@ -24,17 +25,53 @@ struct ContentView: View {
     }
 
     private var visiblePhotos: [PhotoItem] {
-        let filter = selectedFilter ?? .all
-        let filteredPhotos = filter == .favorites ? library.photos.filter(\.isFavorite) : library.photos
+        let filter = selectedFilter ?? .allMedia
+        let filtered = library.photos.filter { photo in
+            switch filter {
+            case .allMedia: break
+            case .photos: if photo.isVideo { return false }
+            case .videos: if !photo.isVideo { return false }
+            }
 
-        guard !searchText.isEmpty else { return filteredPhotos }
-        return filteredPhotos.filter {
-            $0.originalFileName.localizedCaseInsensitiveContains(searchText)
+            if !searchText.isEmpty,
+               !photo.originalFileName.localizedCaseInsensitiveContains(searchText) {
+                return false
+            }
+            if !settings.dateRange.matches(photo.importedAt) { return false }
+            switch settings.favoriteFilter {
+            case .all: break
+            case .favoritesOnly: if !photo.isFavorite { return false }
+            case .excludeFavorites: if photo.isFavorite { return false }
+            }
+            if !settings.sizeRange.matches(library.fileSize(for: photo)) { return false }
+            return true
+        }
+
+        let ascending = settings.sortOrder == .ascending
+        return filtered.sorted { lhs, rhs in
+            switch settings.sortField {
+            case .importedAt:
+                if lhs.importedAt != rhs.importedAt {
+                    return ascending ? lhs.importedAt < rhs.importedAt : lhs.importedAt > rhs.importedAt
+                }
+            case .fileName:
+                let result = lhs.originalFileName.localizedCaseInsensitiveCompare(rhs.originalFileName)
+                if result != .orderedSame {
+                    return ascending ? result == .orderedAscending : result == .orderedDescending
+                }
+            case .fileSize:
+                let leftSize = library.fileSize(for: lhs)
+                let rightSize = library.fileSize(for: rhs)
+                if leftSize != rightSize {
+                    return ascending ? leftSize < rightSize : leftSize > rightSize
+                }
+            }
+            return lhs.originalFileName.localizedCaseInsensitiveCompare(rhs.originalFileName) == .orderedAscending
         }
     }
 
     private var navigationTitle: String {
-        settings.text((selectedFilter ?? .all).localizationKey)
+        settings.text((selectedFilter ?? .allMedia).localizationKey)
     }
 
     private var isShowingError: Binding<Bool> {
@@ -76,9 +113,12 @@ struct ContentView: View {
         NavigationSplitView {
             List(selection: $selectedSection) {
                 Section {
-                    ForEach(PhotoFilter.allCases) { filter in
+                    ForEach(settings.sidebarOrder) { filter in
                         Label(settings.text(filter.localizationKey), systemImage: filter.systemImage)
                             .tag(SidebarSelection.filter(filter))
+                    }
+                    .onMove { source, destination in
+                        settings.moveSidebarFilter(from: source, to: destination)
                     }
                 } header: {
                     Text(settings.text("sidebar.albums"))
@@ -93,13 +133,20 @@ struct ContentView: View {
             }
             .listStyle(.sidebar)
             .navigationSplitViewColumnWidth(min: 180, ideal: 210, max: 260)
+            #if os(iOS)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    EditButton()
+                }
+            }
+            #endif
         } detail: {
             transferDetail
         }
         .minFrameForDesktop(minWidth: 760, minHeight: 480)
         .fileImporter(
             isPresented: $isImporting,
-            allowedContentTypes: [.image],
+            allowedContentTypes: [.image, .movie],
             allowsMultipleSelection: true,
             onCompletion: importPhotos
         )
@@ -120,14 +167,22 @@ struct ContentView: View {
                 .environmentObject(settings)
         }
         .overlay(alignment: .bottom) {
-            if selectedSection != .lanTransfer, let progress = transfer.sendProgress {
-                LANProgressBanner(progress: progress, isSending: true, cancelAction: transfer.cancelSend)
-                    .environmentObject(settings)
-                    .padding()
-            } else if selectedSection != .lanTransfer, let progress = transfer.receiptProgress {
-                LANProgressBanner(progress: progress, isSending: false, cancelAction: nil)
-                    .environmentObject(settings)
-                    .padding()
+            if selectedSection != .lanTransfer {
+                VStack(spacing: 10) {
+                    if let progress = transfer.sendProgress {
+                        LANProgressBanner(progress: progress, isSending: true, cancelAction: transfer.cancelSend)
+                            .environmentObject(settings)
+                    } else if let progress = transfer.receiptProgress {
+                        LANProgressBanner(progress: progress, isSending: false, cancelAction: nil)
+                            .environmentObject(settings)
+                    }
+
+                    if !selectedPhotos.isEmpty {
+                        SelectionFloatingBar(count: selectedPhotos.count, clearAction: clearSelection)
+                            .environmentObject(settings)
+                    }
+                }
+                .padding()
             }
         }
         .alert(settings.text("delete.title"), isPresented: $isConfirmingDeletion) {
@@ -156,6 +211,12 @@ struct ContentView: View {
             if case .filter = oldValue, case .filter = newValue {
                 selectedPhotos.removeAll()
             }
+            if case .lanTransfer = newValue { isSelectionMode = false }
+        }
+        .onChange(of: visiblePhotos.map(\.id)) { _, _ in
+            let visibleIDs = Set(visiblePhotos.map(\.id))
+            let pruned = selectedPhotos.intersection(visibleIDs)
+            if pruned != selectedPhotos { selectedPhotos = pruned }
         }
     }
 
@@ -177,7 +238,9 @@ struct ContentView: View {
             photos: visiblePhotos,
             selectedPhotos: $selectedPhotos,
             previewedPhoto: $previewedPhoto,
-            isFavoritesView: selectedFilter == .favorites,
+            isSelectionMode: $isSelectionMode,
+            hasActiveFilters: settings.hasActiveFilters,
+            isVideosView: selectedFilter == .videos,
             hasSearchText: !searchText.isEmpty
         )
             .navigationTitle(navigationTitle)
@@ -189,7 +252,38 @@ struct ContentView: View {
             )
             .toolbar {
                 ToolbarItemGroup(placement: .primaryAction) {
-                    if selectedPhotos.count == 1 {
+                    Menu {
+                        filterMenuContent
+                    } label: {
+                        Label(
+                            settings.text("action.filter"),
+                            systemImage: settings.hasActiveFilters
+                                ? "line.3.horizontal.decrease.circle.fill"
+                                : "line.3.horizontal.decrease.circle"
+                        )
+                    }
+                    .helpOnMacOS(settings.text("action.filter"))
+
+                    Menu {
+                        sortMenuContent
+                    } label: {
+                        Label(settings.text("action.sort"), systemImage: "arrow.up.arrow.down")
+                    }
+                    .helpOnMacOS(settings.text("action.sort"))
+
+                    if !visiblePhotos.isEmpty {
+                        Menu {
+                            Button(settings.text("action.selectAll")) { selectAllVisible() }
+                            Button(settings.text("action.clearSelection"), action: clearSelection)
+                                .disabled(selectedPhotos.isEmpty)
+                            Button(settings.text("action.invertSelection")) { invertSelection() }
+                        } label: {
+                            Label(settings.text("action.selection"), systemImage: "checkmark.rectangle.stack")
+                        }
+                        .helpOnMacOS(settings.text("action.selection"))
+                    }
+
+                    if selectedPhotos.count == 1 && !isSelectionMode {
                         Button(action: previewSelectedPhoto) {
                             Label(settings.text("action.quickLook"), systemImage: "eye")
                         }
@@ -225,22 +319,71 @@ struct ContentView: View {
                         .helpOnMacOS(settings.text("action.deleteSelected"))
                     }
 
-                    Button {
-                        isImporting = true
-                    } label: {
-                        Label(settings.text("action.import"), systemImage: "plus")
+                    if isSelectionMode {
+                        Button {
+                            isSelectionMode = false
+                            selectedPhotos.removeAll()
+                        } label: {
+                            Label(settings.text("action.done"), systemImage: "checkmark")
+                        }
                     }
-                    .helpOnMacOS(settings.text("action.importHelp"))
 
-                    #if os(iOS)
-                    Button {
-                        isShowingSettings = true
-                    } label: {
-                        Label(settings.text("settings.title"), systemImage: "gearshape")
+                    if !isSelectionMode {
+                        Button {
+                            isImporting = true
+                        } label: {
+                            Label(settings.text("action.import"), systemImage: "plus")
+                        }
+                        .helpOnMacOS(settings.text("action.importHelp"))
+
+                        #if os(iOS)
+                        Button {
+                            isShowingSettings = true
+                        } label: {
+                            Label(settings.text("settings.title"), systemImage: "gearshape")
+                        }
+                        #endif
                     }
-                    #endif
                 }
             }
+    }
+
+    /// 通用筛选菜单：时间范围、收藏状态与文件大小区间。
+    @ViewBuilder
+    private var filterMenuContent: some View {
+        Picker(settings.text("filter.date.title"), selection: $settings.dateRange) {
+            ForEach(MediaDateRange.allCases) { range in
+                Text(settings.text(range.localizationKey)).tag(range)
+            }
+        }
+        Picker(settings.text("filter.favorite.title"), selection: $settings.favoriteFilter) {
+            ForEach(FavoriteFilter.allCases) { filter in
+                Text(settings.text(filter.localizationKey)).tag(filter)
+            }
+        }
+        Picker(settings.text("filter.size.title"), selection: $settings.sizeRange) {
+            ForEach(MediaSizeRange.allCases) { range in
+                Text(settings.text(range.localizationKey)).tag(range)
+            }
+        }
+        Divider()
+        Button(settings.text("action.resetFilters")) { settings.resetFilters() }
+            .disabled(!settings.hasActiveFilters)
+    }
+
+    /// 排序菜单：排序依据与升降序，设置会自动持久化。
+    @ViewBuilder
+    private var sortMenuContent: some View {
+        Picker(settings.text("sort.title"), selection: $settings.sortField) {
+            ForEach(MediaSortField.allCases) { field in
+                Text(settings.text(field.localizationKey)).tag(field)
+            }
+        }
+        Picker(settings.text("sort.order"), selection: $settings.sortOrder) {
+            ForEach(MediaSortOrder.allCases) { order in
+                Text(settings.text(order.localizationKey)).tag(order)
+            }
+        }
     }
 
     /// 处理系统文件选择器返回的图片地址或错误。
@@ -253,10 +396,27 @@ struct ContentView: View {
         }
     }
 
+    /// 全选当前筛选后的可见项目。
+    private func selectAllVisible() {
+        selectedPhotos = Set(visiblePhotos.map(\.id))
+    }
+
+    /// 基于当前筛选后的可见集合反选。
+    private func invertSelection() {
+        selectedPhotos = Set(visiblePhotos.map(\.id)).subtracting(selectedPhotos)
+    }
+
+    /// 取消全部选中并退出 iOS 多选状态。
+    private func clearSelection() {
+        selectedPhotos.removeAll()
+        isSelectionMode = false
+    }
+
     /// 在用户确认后删除当前选中的照片并清空选择状态。
     private func deleteSelectedPhotos() {
         library.deletePhotos(withIDs: selectedPhotos)
         selectedPhotos.removeAll()
+        isSelectionMode = false
         previewedPhoto = nil
     }
 
@@ -280,6 +440,45 @@ struct ContentView: View {
 private enum SidebarSelection: Hashable {
     case filter(PhotoFilter)
     case lanTransfer
+}
+
+/// 选中项目后在底部悬浮显示数量，并提供一键取消选中。
+private struct SelectionFloatingBar: View {
+    let count: Int
+    let clearAction: () -> Void
+
+    @EnvironmentObject private var settings: AppSettings
+
+    var body: some View {
+        HStack(spacing: 14) {
+            Image(systemName: "checkmark.circle.fill")
+                .font(.title3)
+                .foregroundStyle(Color.accentColor)
+
+            Text(settings.format("selection.count", count))
+                .font(.headline)
+                .monospacedDigit()
+
+            Divider()
+                .frame(height: 18)
+
+            Button(action: clearAction) {
+                Label(settings.text("action.clearSelection"), systemImage: "xmark")
+                    .font(.subheadline.weight(.medium))
+            }
+            .buttonStyle(.bordered)
+            .controlSize(.small)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
+        .background(.regularMaterial, in: Capsule())
+        .overlay {
+            Capsule()
+                .strokeBorder(Color.primary.opacity(0.08), lineWidth: 1)
+        }
+        .shadow(color: .black.opacity(0.12), radius: 10, y: 4)
+        .fixedSize()
+    }
 }
 
 /// iOS 上以 sheet 呈现设置页；macOS 使用系统原生的设置窗口。
