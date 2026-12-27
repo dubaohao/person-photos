@@ -25,6 +25,7 @@
 		A10000000000000000000125 /* LANTransferView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000035 /* LANTransferView.swift */; };
 		A10000000000000000000126 /* Album.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000037 /* Album.swift */; };
 		A10000000000000000000127 /* SystemPhotosPicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000038 /* SystemPhotosPicker.swift */; };
+		A10000000000000000000128 /* PhotosLibraryPicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000039 /* PhotosLibraryPicker.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -49,6 +50,7 @@
 		A10000000000000000000036 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		A10000000000000000000037 /* Album.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Album.swift; sourceTree = "<group>"; };
 		A10000000000000000000038 /* SystemPhotosPicker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SystemPhotosPicker.swift; sourceTree = "<group>"; };
+		A10000000000000000000039 /* PhotosLibraryPicker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotosLibraryPicker.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -118,6 +120,7 @@
 				A10000000000000000000005 /* PhotoGridView.swift */,
 				A10000000000000000000006 /* PhotoDetailView.swift */,
 				A10000000000000000000038 /* SystemPhotosPicker.swift */,
+				A10000000000000000000039 /* PhotosLibraryPicker.swift */,
 			);
 			path = Library;
 			sourceTree = "<group>";
@@ -287,6 +290,7 @@
 				A10000000000000000000125 /* LANTransferView.swift in Sources */,
 				A10000000000000000000126 /* Album.swift in Sources */,
 				A10000000000000000000127 /* SystemPhotosPicker.swift in Sources */,
+				A10000000000000000000128 /* PhotosLibraryPicker.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

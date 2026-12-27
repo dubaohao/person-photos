@@ -80,6 +80,12 @@ struct SettingsView: View {
                 Text(settings.text("settings.thumbnailSize"))
             }
 
+            Picker(settings.text("dateField.title"), selection: $settings.dateField) {
+                ForEach(MediaDateField.allCases) { field in
+                    Text(settings.text(field.localizationKey)).tag(field)
+                }
+            }
+
             Toggle(settings.text("settings.showDates"), isOn: $settings.showPhotoDate)
         }
     }

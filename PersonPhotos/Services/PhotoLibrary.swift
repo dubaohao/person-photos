@@ -71,14 +71,16 @@ final class PhotoLibrary: ObservableObject {
                 let storedFileName = "\(UUID().uuidString).\(url.pathExtension)"
                 let destination = photosDirectory.appendingPathComponent(storedFileName, isDirectory: false)
                 try fileManager.copyItem(at: url, to: destination)
+                let isVideo = Self.isVideoFile(url)
                 importedPhotos.append(
                     PhotoItem(
                         id: UUID(),
                         storedFileName: storedFileName,
                         originalFileName: url.lastPathComponent,
                         importedAt: Date(),
+                        capturedAt: extractCapturedAt(from: destination, isVideo: isVideo),
                         isFavorite: false,
-                        isVideo: Self.isVideoFile(url)
+                        isVideo: isVideo
                     )
                 )
             } catch {
@@ -111,14 +113,16 @@ final class PhotoLibrary: ObservableObject {
 
             do {
                 try fileManager.moveItem(at: entry.fileURL, to: destination)
+                let isVideo = Self.isVideoFileName(entry.originalFileName)
                 importedPhotos.append(
                     PhotoItem(
                         id: UUID(),
                         storedFileName: storedFileName,
                         originalFileName: entry.originalFileName,
                         importedAt: Date(),
+                        capturedAt: extractCapturedAt(from: destination, isVideo: isVideo),
                         isFavorite: false,
-                        isVideo: Self.isVideoFileName(entry.originalFileName)
+                        isVideo: isVideo
                     )
                 )
             } catch {
@@ -143,7 +147,8 @@ final class PhotoLibrary: ObservableObject {
         var importedPhotos: [PhotoItem] = []
 
         for item in items {
-            let ext = (item.originalFileName as NSString).pathExtension
+            let detected = detectedMediaExtension(item.data)
+            let ext = detected ?? (item.originalFileName as NSString).pathExtension
             let storedFileName = ext.isEmpty
                 ? UUID().uuidString
                 : "\(UUID().uuidString).\(ext)"
@@ -151,14 +156,17 @@ final class PhotoLibrary: ObservableObject {
 
             do {
                 try item.data.write(to: destination, options: .atomic)
+                let isVideo = detected == "mov"
+                    || (detected == nil && Self.isVideoFileName(item.originalFileName))
                 importedPhotos.append(
                     PhotoItem(
                         id: UUID(),
                         storedFileName: storedFileName,
                         originalFileName: item.originalFileName,
                         importedAt: Date(),
+                        capturedAt: extractCapturedAt(from: destination, isVideo: isVideo),
                         isFavorite: false,
-                        isVideo: Self.isVideoFileName(item.originalFileName)
+                        isVideo: isVideo
                     )
                 )
             } catch {
@@ -376,9 +384,24 @@ final class PhotoLibrary: ObservableObject {
             let data = try Data(contentsOf: manifestURL)
             photos = try JSONDecoder().decode([PhotoItem].self, from: data)
                 .sorted { $0.importedAt > $1.importedAt }
+            backfillCapturedAt()
         } catch {
             errorMessage = AppLocalization.format("error.loadLibrary", error.localizedDescription)
         }
+    }
+
+    /// 为旧版导入、缺少拍摄时间的照片从文件 EXIF 中补填一次。
+    private func backfillCapturedAt() {
+        var updated = false
+        for index in photos.indices where photos[index].capturedAt == nil {
+            let url = fileURL(for: photos[index])
+            guard fileManager.fileExists(atPath: url.path) else { continue }
+            if let captured = extractCapturedAt(from: url, isVideo: photos[index].isVideo) {
+                photos[index].capturedAt = captured
+                updated = true
+            }
+        }
+        if updated { savePhotos() }
     }
 
     /// 读取相簿清单，并清理其中已不存在的照片引用。

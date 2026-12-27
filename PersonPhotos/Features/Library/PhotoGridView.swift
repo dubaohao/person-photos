@@ -12,6 +12,7 @@ struct PhotoGridView: View {
     let hasActiveFilters: Bool
     let emptyStateKind: PhotoGridEmptyState
     let groupingMode: MediaGroupingMode
+    let dateField: MediaDateField
     let hasSearchText: Bool
 
     @EnvironmentObject private var library: PhotoLibrary
@@ -23,6 +24,8 @@ struct PhotoGridView: View {
     @State private var marqueeEnd: CGPoint?
     @State private var dragBaseSelection: Set<PhotoItem.ID> = []
     @State private var didMarquee = false
+    @State private var contextDeleteIDs: Set<PhotoItem.ID> = []
+    @State private var isConfirmingContextDeletion = false
 
     /// macOS 可直接拖动框选；iOS 在长按进入多选后启用框选。
     private var isMarqueeEnabled: Bool {
@@ -65,7 +68,7 @@ struct PhotoGridView: View {
     private var gridPadding: CGFloat { 24 }
     #endif
 
-    /// 按导入时间将照片归入年、月或日分组，分组顺序跟随当前排序方向。
+    /// 按当前时间依据将照片归入年、月或日分组，分组顺序跟随当前排序方向。
     private var groupedPhotos: [PhotoGroup] {
         guard groupingMode != .none else { return [] }
         let calendar = Calendar.current
@@ -73,7 +76,10 @@ struct PhotoGridView: View {
         var keys: [Date] = []
 
         for photo in photos {
-            let components = calendar.dateComponents([.year, .month, .day], from: photo.importedAt)
+            let components = calendar.dateComponents(
+                [.year, .month, .day],
+                from: photo.effectiveDate(for: dateField)
+            )
             let keyComponents: DateComponents
             switch groupingMode {
             case .year: keyComponents = DateComponents(year: components.year)
@@ -180,6 +186,19 @@ struct PhotoGridView: View {
                 marqueeEnd = nil
             }
         }
+        .alert(settings.text("delete.title"), isPresented: $isConfirmingContextDeletion) {
+            Button(settings.text("action.cancel"), role: .cancel) {
+                contextDeleteIDs.removeAll()
+            }
+            Button(settings.text("action.delete"), role: .destructive) {
+                library.deletePhotos(withIDs: contextDeleteIDs)
+                selectedPhotos.subtract(contextDeleteIDs)
+                contextDeleteIDs.removeAll()
+                if selectedPhotos.isEmpty { isSelectionMode = false }
+            }
+        } message: {
+            Text(settings.format("delete.message", contextDeleteIDs.count))
+        }
     }
 
     #if os(iOS)
@@ -258,7 +277,6 @@ struct PhotoGridView: View {
         .simultaneousGesture(
             TapGesture(count: 2).onEnded {
                 guard !isSelectionMode else { return }
-                selectedPhotos = [photo.id]
                 previewedPhoto = photo
             }
         )
@@ -304,7 +322,6 @@ struct PhotoGridView: View {
         .simultaneousGesture(
             TapGesture(count: 2).onEnded {
                 guard !isSelectionMode else { return }
-                selectedPhotos = [photo.id]
                 previewedPhoto = photo
             }
         )
@@ -352,6 +369,18 @@ struct PhotoGridView: View {
                     Button(peer.name) { sendContextPhoto(photo, to: peer) }
                 }
             }
+        }
+        #if os(macOS)
+        Button(settings.text("action.setWallpaper")) { setDesktopWallpaper(photo) }
+        #endif
+        Divider()
+        Button(role: .destructive) {
+            contextDeleteIDs = selectedPhotos.contains(photo.id) && selectedPhotos.count > 1
+                ? selectedPhotos
+                : [photo.id]
+            isConfirmingContextDeletion = true
+        } label: {
+            Label(settings.text("action.delete"), systemImage: "trash")
         }
     }
 
@@ -411,7 +440,7 @@ struct PhotoGridView: View {
         selectedPhotos = dragBaseSelection.union(hits)
     }
 
-    /// 支持单选、长按多选、框选与按住 Command 键的多选操作。
+    /// 普通点击直接打开预览；长按、Command 或框选才进入多选，避免底部出现选择条。
     private func select(_ photo: PhotoItem) {
         guard !didMarquee else { return }
         if isSelectionMode || isMultiSelectModifierPressed {
@@ -421,9 +450,20 @@ struct PhotoGridView: View {
                 selectedPhotos.insert(photo.id)
             }
         } else {
-            selectedPhotos = [photo.id]
+            previewedPhoto = photo
         }
     }
+
+    #if os(macOS)
+    /// 将当前照片设为所有显示器的桌面壁纸。
+    private func setDesktopWallpaper(_ photo: PhotoItem) {
+        do {
+            try applyDesktopWallpaper(url: library.fileURL(for: photo))
+        } catch {
+            library.errorMessage = settings.format("error.setWallpaper", error.localizedDescription)
+        }
+    }
+    #endif
 
     /// 右键归类时，若照片属于多选集合则一并归类全部选中照片。
     private func addContextPhoto(_ photo: PhotoItem, toAlbumID id: Album.ID) {
@@ -520,7 +560,7 @@ private struct PhotoCell: View {
                     .truncationMode(.middle)
                 if showsDate {
                     Text(
-                        photo.importedAt.formatted(
+                        photo.effectiveDate(for: settings.dateField).formatted(
                             Date.FormatStyle(date: .abbreviated, time: .omitted, locale: settings.language.locale)
                         )
                     )

@@ -14,11 +14,26 @@
 "action.quickLook" = "Quick Look";
 "action.quickLookSelected" = "Quick Look at selected item";
 "action.delete" = "Delete";
+"action.setWallpaper" = "Set as Desktop Wallpaper";
 "action.deleteSelected" = "Delete selected items";
 "action.import" = "Import";
 "import.fromPhotos" = "Import from Photos";
 "import.fromFiles" = "Import from Files";
 "drop.importHint" = "Drop to import photos or videos";
+
+"photosPicker.title" = "Import from Photos";
+"photosPicker.all" = "All Photos";
+"photosPicker.videos" = "All Videos";
+"photosPicker.systemAlbums" = "System Albums";
+"photosPicker.assetCount" = "%ld items";
+"photosPicker.importCount" = "%ld selected";
+"photosPicker.empty" = "No Photos in Library";
+"photosPicker.denied.title" = "Photos Access Required";
+"photosPicker.denied.description" = "Allow this app to access Photos in System Settings, then try again.";
+"photosPicker.openSettings" = "Open System Settings";
+"photosPicker.retry" = "Retry loading thumbnail";
+"photosPicker.loadingMore" = "Loaded %ld of %ld items…";
+"photosPicker.cloudHint" = "%ld item(s) are iCloud-only — tap the center of a tile to download";
 "action.sendHelp" = "Send to nearby devices over LAN";
 "action.done" = "Done";
 "action.filter" = "Filter";
@@ -109,6 +124,28 @@
 "preview.unavailable.title" = "Photo Cannot Be Displayed";
 "preview.unavailable.description" = "The photo file may have been moved or deleted.";
 "detail.importedAt" = "Imported %@";
+"detail.info" = "Info";
+"detail.info.title" = "Media Info";
+"detail.info.file" = "File";
+"detail.info.exif" = "Camera & EXIF";
+"detail.info.name" = "File Name";
+"detail.info.size" = "Size";
+"detail.info.format" = "Format";
+"detail.info.dimensions" = "Dimensions";
+"detail.info.duration" = "Duration";
+"detail.info.codec" = "Codec";
+"detail.info.camera" = "Camera";
+"detail.info.lens" = "Lens";
+"detail.info.focalLength" = "Focal Length";
+"detail.info.aperture" = "Aperture";
+"detail.info.shutter" = "Shutter";
+"detail.info.iso" = "ISO";
+"detail.info.exposureBias" = "Exposure Bias";
+"detail.info.capturedAt" = "Captured";
+"detail.capturedAt" = "Captured %@";
+"dateField.title" = "Date Based On";
+"dateField.importedAt" = "Import Date";
+"dateField.capturedAt" = "Capture Date";
 
 "settings.title" = "Settings";
 "settings.general" = "General";
@@ -135,6 +172,7 @@
 "error.createLibrary" = "Cannot create the photo library: %@";
 "error.loadLibrary" = "Cannot read the photo library: %@";
 "error.saveLibrary" = "Cannot save the photo library: %@";
+"error.setWallpaper" = "Cannot set desktop wallpaper: %@";
 
 "transfer.title" = "LAN Transfer";
 "transfer.help" = "Send or receive photos over your local network";

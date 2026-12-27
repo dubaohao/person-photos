@@ -37,6 +37,8 @@
 	</array>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>用于在同一局域网内发现附近设备并传输照片</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>用于从系统「照片」App 选择并导入照片或视频</string>
 	<key>NSBonjourServices</key>
 	<array>
 		<string>_personphotos._tcp</string>

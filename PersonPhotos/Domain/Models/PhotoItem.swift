@@ -6,6 +6,7 @@ struct PhotoItem: Identifiable, Codable, Hashable {
     let storedFileName: String
     let originalFileName: String
     let importedAt: Date
+    var capturedAt: Date?
     var isFavorite: Bool
     var isVideo: Bool = false
 
@@ -14,6 +15,7 @@ struct PhotoItem: Identifiable, Codable, Hashable {
         storedFileName: String,
         originalFileName: String,
         importedAt: Date,
+        capturedAt: Date? = nil,
         isFavorite: Bool,
         isVideo: Bool = false
     ) {
@@ -21,12 +23,13 @@ struct PhotoItem: Identifiable, Codable, Hashable {
         self.storedFileName = storedFileName
         self.originalFileName = originalFileName
         self.importedAt = importedAt
+        self.capturedAt = capturedAt
         self.isFavorite = isFavorite
         self.isVideo = isVideo
     }
 
     private enum CodingKeys: String, CodingKey {
-        case id, storedFileName, originalFileName, importedAt, isFavorite, isVideo
+        case id, storedFileName, originalFileName, importedAt, capturedAt, isFavorite, isVideo
     }
 
     /// 兼容旧版照片清单中缺少 `isVideo` 字段的记录。
@@ -36,6 +39,7 @@ struct PhotoItem: Identifiable, Codable, Hashable {
         storedFileName = try container.decode(String.self, forKey: .storedFileName)
         originalFileName = try container.decode(String.self, forKey: .originalFileName)
         importedAt = try container.decode(Date.self, forKey: .importedAt)
+        capturedAt = try container.decodeIfPresent(Date.self, forKey: .capturedAt)
         isFavorite = try container.decodeIfPresent(Bool.self, forKey: .isFavorite) ?? false
         isVideo = try container.decodeIfPresent(Bool.self, forKey: .isVideo) ?? false
     }
@@ -43,5 +47,13 @@ struct PhotoItem: Identifiable, Codable, Hashable {
     /// 返回不包含扩展名的照片展示名称。
     var displayName: String {
         URL(fileURLWithPath: originalFileName).deletingPathExtension().lastPathComponent
+    }
+
+    /// 按用户选择的时间依据返回有效日期；缺少拍摄时间时回退到导入时间。
+    func effectiveDate(for field: MediaDateField) -> Date {
+        switch field {
+        case .importedAt: importedAt
+        case .capturedAt: capturedAt ?? importedAt
+        }
     }
 }

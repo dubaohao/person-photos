@@ -14,11 +14,26 @@
 "action.quickLook" = "快速查看";
 "action.quickLookSelected" = "快速查看所选项目";
 "action.delete" = "删除";
+"action.setWallpaper" = "设为桌面壁纸";
 "action.deleteSelected" = "删除所选项目";
 "action.import" = "导入";
 "import.fromPhotos" = "从苹果相册导入";
 "import.fromFiles" = "从文件导入";
 "drop.importHint" = "松开即可导入照片或视频";
+
+"photosPicker.title" = "从照片导入";
+"photosPicker.all" = "全部照片";
+"photosPicker.videos" = "所有视频";
+"photosPicker.systemAlbums" = "系统相簿";
+"photosPicker.assetCount" = "共 %ld 项";
+"photosPicker.importCount" = "已选择 %ld 项";
+"photosPicker.empty" = "照片库中没有照片";
+"photosPicker.denied.title" = "需要照片访问权限";
+"photosPicker.denied.description" = "请在系统设置中允许本 App 访问「照片」，然后重试。";
+"photosPicker.openSettings" = "打开系统设置";
+"photosPicker.retry" = "重试加载缩略图";
+"photosPicker.loadingMore" = "已加载 %ld / %ld 项…";
+"photosPicker.cloudHint" = "%ld 项仅存于 iCloud，点缩略图中央可按需下载";
 "action.sendHelp" = "通过局域网发送给附近设备";
 "action.done" = "完成";
 "action.filter" = "筛选";
@@ -109,6 +124,28 @@
 "preview.unavailable.title" = "无法显示照片";
 "preview.unavailable.description" = "照片文件可能已被移动或删除。";
 "detail.importedAt" = "导入于 %@";
+"detail.info" = "信息";
+"detail.info.title" = "媒体信息";
+"detail.info.file" = "文件";
+"detail.info.exif" = "相机与 EXIF";
+"detail.info.name" = "文件名";
+"detail.info.size" = "大小";
+"detail.info.format" = "格式";
+"detail.info.dimensions" = "分辨率";
+"detail.info.duration" = "时长";
+"detail.info.codec" = "编码";
+"detail.info.camera" = "相机";
+"detail.info.lens" = "镜头";
+"detail.info.focalLength" = "焦距";
+"detail.info.aperture" = "光圈";
+"detail.info.shutter" = "快门";
+"detail.info.iso" = "ISO";
+"detail.info.exposureBias" = "曝光补偿";
+"detail.info.capturedAt" = "拍摄时间";
+"detail.capturedAt" = "拍摄于 %@";
+"dateField.title" = "时间依据";
+"dateField.importedAt" = "导入时间";
+"dateField.capturedAt" = "拍摄时间";
 
 "settings.title" = "设置";
 "settings.general" = "通用";
@@ -135,6 +172,7 @@
 "error.createLibrary" = "无法创建照片库：%@";
 "error.loadLibrary" = "无法读取照片库：%@";
 "error.saveLibrary" = "无法保存照片库：%@";
+"error.setWallpaper" = "无法设置桌面壁纸：%@";
 
 "transfer.title" = "局域网传输";
 "transfer.help" = "在局域网内发送或接收照片";

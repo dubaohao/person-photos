@@ -29,6 +29,7 @@ struct ContentView: View {
     @State private var isReorderingSidebar = false
 #if os(macOS)
     @State private var isDropTargeted = false
+    @State private var isShowingPhotosLibraryPicker = false
 #endif
 
     private var selectedFilter: PhotoFilter? {
@@ -79,7 +80,7 @@ struct ContentView: View {
                !photo.originalFileName.localizedCaseInsensitiveContains(searchText) {
                 return false
             }
-            if !settings.dateRange.matches(photo.importedAt) { return false }
+            if !settings.dateRange.matches(photo.effectiveDate(for: settings.dateField)) { return false }
             switch settings.favoriteFilter {
             case .all: break
             case .favoritesOnly: if !photo.isFavorite { return false }
@@ -93,8 +94,10 @@ struct ContentView: View {
         return filtered.sorted { lhs, rhs in
             switch settings.sortField {
             case .importedAt:
-                if lhs.importedAt != rhs.importedAt {
-                    return ascending ? lhs.importedAt < rhs.importedAt : lhs.importedAt > rhs.importedAt
+                let leftDate = lhs.effectiveDate(for: settings.dateField)
+                let rightDate = rhs.effectiveDate(for: settings.dateField)
+                if leftDate != rightDate {
+                    return ascending ? leftDate < rightDate : leftDate > rightDate
                 }
             case .fileName:
                 let result = lhs.originalFileName.localizedCaseInsensitiveCompare(rhs.originalFileName)
@@ -233,7 +236,15 @@ struct ContentView: View {
             PhotoDetailView(photo: photo)
                 .environmentObject(library)
                 .environmentObject(settings)
+                .environmentObject(transfer)
         }
+        #if os(macOS)
+        .sheet(isPresented: $isShowingPhotosLibraryPicker) {
+            PhotosLibraryPickerView()
+                .environmentObject(library)
+                .environmentObject(settings)
+        }
+        #endif
         #if os(iOS)
         .sheet(isPresented: $isShowingPhotosPicker) {
             SystemPhotosPicker { importSystemPhotos($0) }
@@ -544,6 +555,7 @@ struct ContentView: View {
             hasActiveFilters: settings.hasActiveFilters,
             emptyStateKind: emptyStateKind,
             groupingMode: settings.groupingMode,
+            dateField: settings.dateField,
             hasSearchText: !searchText.isEmpty
         )
             .navigationTitle(navigationTitle)
@@ -670,16 +682,19 @@ struct ContentView: View {
                     }
 
                     if !isSelectionMode {
-                        Button {
-                            #if os(iOS)
-                            isShowingImportOptions = true
-                            #else
-                            isImporting = true
-                            #endif
+                        #if os(macOS)
+                        Menu {
+                            Button(settings.text("import.fromPhotos")) { isShowingPhotosLibraryPicker = true }
+                            Button(settings.text("import.fromFiles")) { isImporting = true }
                         } label: {
                             Label(settings.text("action.import"), systemImage: "plus")
                         }
                         .helpOnMacOS(settings.text("action.importHelp"))
+                        #else
+                        Button { isShowingImportOptions = true } label: {
+                            Label(settings.text("action.import"), systemImage: "plus")
+                        }
+                        #endif
                     }
                 }
             }
@@ -717,6 +732,11 @@ struct ContentView: View {
             }
         }
         Divider()
+        Picker(settings.text("dateField.title"), selection: $settings.dateField) {
+            ForEach(MediaDateField.allCases) { field in
+                Text(settings.text(field.localizationKey)).tag(field)
+            }
+        }
         Picker(settings.text("sort.title"), selection: $settings.sortField) {
             ForEach(MediaSortField.allCases) { field in
                 Text(settings.text(field.localizationKey)).tag(field)

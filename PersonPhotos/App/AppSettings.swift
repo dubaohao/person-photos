@@ -163,6 +163,16 @@ enum MediaSizeRange: String, CaseIterable, Identifiable {
     }
 }
 
+/// 时间依据：导入时间或文件自身的拍摄/创建时间。
+enum MediaDateField: String, CaseIterable, Identifiable {
+    case importedAt
+    case capturedAt
+
+    var id: String { rawValue }
+
+    var localizationKey: String { "dateField.\(rawValue)" }
+}
+
 /// 排序依据。
 enum MediaSortField: String, CaseIterable, Identifiable {
     case importedAt
@@ -232,6 +242,10 @@ final class AppSettings: ObservableObject {
         didSet { defaults.set(showPhotoDate, forKey: "showPhotoDate") }
     }
 
+    @Published var dateField: MediaDateField {
+        didSet { defaults.set(dateField.rawValue, forKey: "mediaDateField") }
+    }
+
     @Published var dateRange: MediaDateRange {
         didSet { defaults.set(dateRange.rawValue, forKey: "filterDateRange") }
     }
@@ -272,6 +286,7 @@ final class AppSettings: ObservableObject {
         sidebarOrder = Self.mergedSidebarOrder(storedOrder.compactMap(PhotoFilter.init(rawValue:)))
         thumbnailSize = defaults.object(forKey: "thumbnailSize") as? Double ?? 170
         showPhotoDate = defaults.object(forKey: "showPhotoDate") as? Bool ?? true
+        dateField = MediaDateField(rawValue: defaults.string(forKey: "mediaDateField") ?? "") ?? .capturedAt
         dateRange = MediaDateRange(rawValue: defaults.string(forKey: "filterDateRange") ?? "") ?? .all
         favoriteFilter = FavoriteFilter(rawValue: defaults.string(forKey: "filterFavorite") ?? "") ?? .all
         sizeRange = MediaSizeRange(rawValue: defaults.string(forKey: "filterSizeRange") ?? "") ?? .all
