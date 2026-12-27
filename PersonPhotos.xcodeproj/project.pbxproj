@@ -27,6 +27,7 @@
 		A10000000000000000000127 /* SystemPhotosPicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000038 /* SystemPhotosPicker.swift */; };
 		A10000000000000000000128 /* PhotosLibraryPicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000039 /* PhotosLibraryPicker.swift */; };
 		A10000000000000000000129 /* AlbumFolder.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000040 /* AlbumFolder.swift */; };
+		A10000000000000000000130 /* AlbumPresentationView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000041 /* AlbumPresentationView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -53,6 +54,7 @@
 		A10000000000000000000038 /* SystemPhotosPicker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SystemPhotosPicker.swift; sourceTree = "<group>"; };
 		A10000000000000000000039 /* PhotosLibraryPicker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotosLibraryPicker.swift; sourceTree = "<group>"; };
 		A10000000000000000000040 /* AlbumFolder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AlbumFolder.swift; sourceTree = "<group>"; };
+		A10000000000000000000041 /* AlbumPresentationView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AlbumPresentationView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -123,6 +125,7 @@
 				A10000000000000000000006 /* PhotoDetailView.swift */,
 				A10000000000000000000038 /* SystemPhotosPicker.swift */,
 				A10000000000000000000039 /* PhotosLibraryPicker.swift */,
+				A10000000000000000000041 /* AlbumPresentationView.swift */,
 			);
 			path = Library;
 			sourceTree = "<group>";
@@ -295,6 +298,7 @@
 				A10000000000000000000127 /* SystemPhotosPicker.swift in Sources */,
 				A10000000000000000000128 /* PhotosLibraryPicker.swift in Sources */,
 				A10000000000000000000129 /* AlbumFolder.swift in Sources */,
+				A10000000000000000000130 /* AlbumPresentationView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

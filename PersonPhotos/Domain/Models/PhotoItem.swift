@@ -9,6 +9,8 @@ struct PhotoItem: Identifiable, Codable, Hashable {
     var capturedAt: Date?
     var isFavorite: Bool
     var isVideo: Bool = false
+    /// 用户在相簿演示或详情中填写的备注。
+    var note: String?
 
     init(
         id: UUID,
@@ -17,7 +19,8 @@ struct PhotoItem: Identifiable, Codable, Hashable {
         importedAt: Date,
         capturedAt: Date? = nil,
         isFavorite: Bool,
-        isVideo: Bool = false
+        isVideo: Bool = false,
+        note: String? = nil
     ) {
         self.id = id
         self.storedFileName = storedFileName
@@ -26,10 +29,11 @@ struct PhotoItem: Identifiable, Codable, Hashable {
         self.capturedAt = capturedAt
         self.isFavorite = isFavorite
         self.isVideo = isVideo
+        self.note = note
     }
 
     private enum CodingKeys: String, CodingKey {
-        case id, storedFileName, originalFileName, importedAt, capturedAt, isFavorite, isVideo
+        case id, storedFileName, originalFileName, importedAt, capturedAt, isFavorite, isVideo, note
     }
 
     /// 兼容旧版照片清单中缺少 `isVideo` 字段的记录。
@@ -42,6 +46,7 @@ struct PhotoItem: Identifiable, Codable, Hashable {
         capturedAt = try container.decodeIfPresent(Date.self, forKey: .capturedAt)
         isFavorite = try container.decodeIfPresent(Bool.self, forKey: .isFavorite) ?? false
         isVideo = try container.decodeIfPresent(Bool.self, forKey: .isVideo) ?? false
+        note = try container.decodeIfPresent(String.self, forKey: .note)
     }
 
     /// 返回不包含扩展名的照片展示名称。

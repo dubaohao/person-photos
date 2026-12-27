@@ -229,3 +229,14 @@
 "empty.folder.title" = "This Folder Has No Albums";
 "empty.folder.description" = "Use “New Album in Folder” in the toolbar, or drag an existing album here.";
 "folder.albumsCount" = "%ld Albums";
+
+"presentation.title" = "Album Presentation";
+"presentation.exit" = "Exit Presentation";
+"presentation.progress" = "%ld / %ld";
+"presentation.selected" = "%ld Selected";
+"presentation.delete.title" = "Delete This Photo?";
+"presentation.delete.message" = "This will permanently delete this photo from your library. This action cannot be undone.";
+"presentation.note" = "Note";
+"presentation.notePlaceholder" = "Add a note…";
+"presentation.empty" = "No Photos to Present";
+"detail.info.note" = "Note";

@@ -275,6 +275,14 @@ final class PhotoLibrary: ObservableObject {
         savePhotos()
     }
 
+    /// 为照片设置备注；空白内容视为清除备注。
+    func setNote(_ note: String?, forPhotoID id: PhotoItem.ID) {
+        guard let index = photos.firstIndex(where: { $0.id == id }) else { return }
+        let trimmed = note?.trimmingCharacters(in: .whitespacesAndNewlines)
+        photos[index].note = (trimmed?.isEmpty ?? true) ? nil : trimmed
+        savePhotos()
+    }
+
     /// 请求删除照片：先交由二次确认弹窗，用户确认后才真正执行。
     func requestDeletePhotos(withIDs ids: Set<PhotoItem.ID>) {
         guard !ids.isEmpty else { return }
@@ -367,6 +375,31 @@ final class PhotoLibrary: ObservableObject {
         updated.move(fromOffsets: source, toOffset: destination)
         albums = updated
         saveAlbums()
+    }
+
+    /// 按 List 的 onMove 结果重排未归组相簿，不影响文件夹内相簿的位置。
+    func moveUngroupedAlbum(from source: IndexSet, to destination: Int) {
+        let grouped = folders.reduce(into: Set<Album.ID>()) { $0.formUnion($1.albumIDs) }
+        let ungroupedIDs = albums.filter { !grouped.contains($0.id) }.map(\.id)
+        var reordered = ungroupedIDs
+        reordered.move(fromOffsets: source, toOffset: destination)
+        guard reordered != ungroupedIDs else { return }
+        var queue = reordered
+        albums = albums.compactMap { album in
+            if grouped.contains(album.id) { return album }
+            guard let nextID = queue.first,
+                  let next = albums.first(where: { $0.id == nextID }) else { return nil }
+            queue.removeFirst()
+            return next
+        }
+        saveAlbums()
+    }
+
+    /// 按 List 的 onMove 结果重排文件夹内的相簿顺序。
+    func moveAlbumsInFolder(_ folderID: AlbumFolder.ID, from source: IndexSet, to destination: Int) {
+        guard let index = folders.firstIndex(where: { $0.id == folderID }) else { return }
+        folders[index].albumIDs.move(fromOffsets: source, toOffset: destination)
+        saveFolders()
     }
 
     // MARK: - 相簿文件夹

@@ -199,6 +199,17 @@ struct PhotoDetailView: View {
                     .foregroundStyle(.secondary)
                 }
 
+                if let note = currentPhoto.note, !note.isEmpty {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(settings.text("detail.info.note"))
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(.secondary)
+                        Text(note)
+                            .font(.caption)
+                            .textSelection(.enabled)
+                    }
+                }
+
                 ForEach(metadata.sections) { section in
                     VStack(alignment: .leading, spacing: 6) {
                         Text(section.title)

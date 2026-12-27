@@ -229,3 +229,14 @@
 "empty.folder.title" = "这个文件夹还没有相簿";
 "empty.folder.description" = "点击工具栏的“在此文件夹中新建相簿”，或把现有相簿拖进来。";
 "folder.albumsCount" = "%ld 个相簿";
+
+"presentation.title" = "相簿演示";
+"presentation.exit" = "退出演示";
+"presentation.progress" = "%ld / %ld";
+"presentation.selected" = "已选 %ld 张";
+"presentation.delete.title" = "删除这张照片？";
+"presentation.delete.message" = "将从资源库中彻底删除这张照片，此操作无法撤销。";
+"presentation.note" = "备注";
+"presentation.notePlaceholder" = "输入备注…";
+"presentation.empty" = "没有可展示的照片";
+"detail.info.note" = "备注";

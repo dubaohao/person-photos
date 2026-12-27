@@ -19,6 +19,7 @@ struct ContentView: View {
     @State private var isShowingErrorAlert = false
     @State private var isShowingStatusAlert = false
     @State private var isConfirmingDeletion = false
+    @State private var isShowingPresentation = false
 #if os(iOS)
     @State private var iosTab: IOSTab = .library
 #endif
@@ -235,12 +236,12 @@ struct ContentView: View {
                     }
                 }
             }
-            .tag(SidebarSelection.album(album.id))
             .draggable("album:\(album.id.uuidString)")
             .dropDestination(for: String.self) { items, _ in
                 guard let item = items.first else { return false }
                 return moveAlbum(dragged: item, over: album)
             }
+            .tag(SidebarSelection.album(album.id))
     }
     #endif
 
@@ -455,6 +456,19 @@ struct ContentView: View {
             let pruned = selectedPhotos.intersection(visibleIDs)
             if pruned != selectedPhotos { selectedPhotos = pruned }
         }
+        .overlay {
+            if isShowingPresentation {
+                AlbumPresentationView(photos: visiblePhotos) {
+                    isShowingPresentation = false
+                }
+                .environmentObject(library)
+                .environmentObject(settings)
+                .ignoresSafeArea()
+            }
+        }
+        #if os(macOS)
+        .toolbar(isShowingPresentation ? .hidden : .automatic, for: .windowToolbar)
+        #endif
     }
 
     @ViewBuilder
@@ -634,6 +648,9 @@ struct ContentView: View {
                 ForEach(library.ungroupedAlbums) { album in
                     iosAlbumRow(album)
                 }
+                .onMove { source, destination in
+                    library.moveUngroupedAlbum(from: source, to: destination)
+                }
             } header: {
                 HStack {
                     Text(settings.text("sidebar.myAlbums"))
@@ -651,6 +668,9 @@ struct ContentView: View {
                             if let album = library.albums.first(where: { $0.id == albumID }) {
                                 iosAlbumRow(album)
                             }
+                        }
+                        .onMove { source, destination in
+                            library.moveAlbumsInFolder(folder.id, from: source, to: destination)
                         }
                     } label: {
                         HStack {
@@ -688,6 +708,7 @@ struct ContentView: View {
         }
         .listStyle(.insetGrouped)
         .navigationTitle(settings.text("tab.albums"))
+        .toolbar { EditButton() }
         .navigationDestination(for: SidebarSelection.self) { target in
             if case .folder(let folderID) = target {
                 folderDetail(folderID)
@@ -936,6 +957,14 @@ struct ContentView: View {
                             Label(settings.text("folder.createAlbum"), systemImage: "folder.badge.plus")
                         }
                         .helpOnMacOS(settings.text("folder.createAlbum"))
+                    }
+
+                    if selectedAlbumID != nil || selectedSection == .uncategorized {
+                        Button { isShowingPresentation = true } label: {
+                            Label(settings.text("presentation.title"), systemImage: "play.rectangle")
+                        }
+                        .disabled(visiblePhotos.isEmpty)
+                        .helpOnMacOS(settings.text("presentation.title"))
                     }
                 }
             }
